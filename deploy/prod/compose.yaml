@@ -1,0 +1,149 @@
+# Compose de la production sur le VPS (vigie.calixteair.fr), installé par stack-sync depuis le
+# tag vX.Y.Z signé : stack-sync remplace :worker-latest et :app-latest par :vX.Y.Z-worker et
+# :vX.Y.Z-app, vérifie le fichier contre la politique de la stack (dépôt d'infra privé) puis
+# l'installe dans le répertoire de la stack sur le VPS et relance par bao-deploy.sh.
+# Les variables viennent de /run/kalivigie/.env, rendu par bao-agent (agent.hcl) depuis OpenBao.
+# Aucun secret ici ; ne pas lancer « docker compose up » à la main (bao-deploy.sh kalivigie).
+name: kalivigie
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    <<: *hardened
+    image: pgvector/pgvector:0.8.0-pg16
+    container_name: kalivigie-db
+    # Minimum pour l'entrypoint de Postgres (chown du volume, passage à l'utilisateur postgres)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    environment:
+      # POSTGRES_USER doit rester dans l'environnement : vps-backup.sh s'en sert pour pg_dumpall
+      POSTGRES_DB: ${POSTGRES_DB:?err}
+      POSTGRES_USER: ${POSTGRES_USER:?err}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?err}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    tmpfs:
+      - /tmp
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 1g
+    mem_reservation: 256m
+    cpus: 1.0
+
+  # Collecte des flux. Sa base « miniflux » et son rôle sont créés une fois à la main (README.md).
+  miniflux:
+    <<: *hardened
+    image: miniflux/miniflux:2.3.6
+    container_name: kalivigie-miniflux
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://miniflux:${MINIFLUX_DB_PASSWORD:?err}@kalivigie-db:5432/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: ${MINIFLUX_ADMIN_USERNAME:?err}
+      ADMIN_PASSWORD: ${MINIFLUX_ADMIN_PASSWORD:?err}
+      POLLING_FREQUENCY: "30"
+      FETCH_YOUTUBE_WATCH_TIME: "0"
+    tmpfs:
+      - /tmp
+    networks:
+      - internal
+      # Sortie vers les flux RSS (le réseau internal n'en a pas)
+      - egress
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 0.5
+    # Non exposé (ni port publié ni reverse proxy) : le worker le joint sous le nom kalivigie-miniflux:8080
+
+  worker:
+    <<: *hardened
+    image: registry.calixteair.fr/kalivigie/kalivigie:worker-latest
+    container_name: kalivigie-worker
+    command: ["run"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?err}:${POSTGRES_PASSWORD:?err}@kalivigie-db:5432/${POSTGRES_DB:?err}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MINIFLUX_URL: http://kalivigie-miniflux:8080
+      MINIFLUX_API_KEY: ${MINIFLUX_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    tmpfs:
+      - /tmp
+    networks:
+      - internal
+      # Sortie vers OpenRouter, ntfy et le SMTP (le réseau internal n'en a pas)
+      - egress
+    # Le healthcheck est celui de l'image (python -m kalivigie_worker check)
+    mem_limit: 1536m
+    mem_reservation: 512m
+    cpus: 1.0
+
+  app:
+    <<: *hardened
+    image: registry.calixteair.fr/kalivigie/kalivigie:app-latest
+    container_name: kalivigie-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # kalivigie-db et pas db : sur nginx-reverse-proxy, « db » désigne aussi npm-db
+      # Rôle applicatif sans DDL (le worker, lui, garde le propriétaire pour les migrations)
+      DATABASE_URL: postgres://kalivigie_app:${APP_DB_PASSWORD:?err}@kalivigie-db:5432/${POSTGRES_DB:?err}
+      ORIGIN: https://vigie.calixteair.fr
+      # Derrière NPM : adresse réelle du client
+      ADDRESS_HEADER: x-forwarded-for
+      XFF_DEPTH: 1
+      # Keycloak reste optionnel en P0 : passer en :?err en P6
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      SESSION_SECRET: ${SESSION_SECRET:?err}
+    tmpfs:
+      - /tmp
+    networks:
+      - internal
+      # Joint par Nginx Proxy Manager sous le nom kalivigie-app:3000 ; donne aussi la sortie
+      # vers Keycloak (le réseau internal n'en a pas)
+      - nginx-reverse-proxy
+    # Le healthcheck est celui de l'image (GET /healthz)
+    mem_limit: 384m
+    mem_reservation: 128m
+    cpus: 0.5
+    # Aucun port publié : accès uniquement via NPM
+
+volumes:
+  db_data:
+
+networks:
+  # Sans sortie : la base ne parle qu'aux autres conteneurs de la stack
+  internal:
+    internal: true
+  # Sortie Internet seule, pour Miniflux et le worker (non exposés)
+  egress:
+  nginx-reverse-proxy:
+    external: true

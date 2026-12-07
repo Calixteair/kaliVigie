@@ -1,0 +1,14 @@
+# Exclus du contexte de build Docker (contexte = app/)
+node_modules
+.svelte-kit
+build
+.env
+.env.*
+!.env.example
+.git
+.vscode
+Dockerfile
+.dockerignore
+*.md
+coverage
+**/*.test.ts

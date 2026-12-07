@@ -1,0 +1,103 @@
+# Compose de développement (PC). La prod est dans deploy/prod/compose.yaml.
+#
+#   docker compose up -d db               base seule (127.0.0.1:5435), puis le worker et « pnpm dev » à la main
+#   docker compose up -d db miniflux      + Miniflux (http://127.0.0.1:8095, admin / admin-dev-seulement)
+#   docker compose --profile app up -d    tout : worker et app construits depuis leurs Dockerfile
+#                                         (app sur http://localhost:3010)
+#
+# Valeurs de dev uniquement, sans rien de sensible : tout n'écoute que sur 127.0.0.1.
+# La base « miniflux » et le rôle applicatif kalivigie_app sont créés au premier démarrage par db/init/.
+# Pour travailler hors conteneur, DATABASE_URL=postgres://kalivigie:kalivigie@127.0.0.1:5435/kalivigie
+name: kalivigie-dev
+
+x-db: &db
+  POSTGRES_DB: kalivigie
+  POSTGRES_USER: kalivigie
+  POSTGRES_PASSWORD: kalivigie
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.0-pg16
+    container_name: kalivigie-dev-db
+    environment:
+      <<: *db
+    ports:
+      # 5432 et 5434 sont déjà pris sur le PC
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  miniflux:
+    image: miniflux/miniflux:2.3.6
+    container_name: kalivigie-dev-miniflux
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://miniflux:miniflux@db:5432/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: admin-dev-seulement
+      # Interrogation des flux toutes les 30 minutes
+      POLLING_FREQUENCY: "30"
+      FETCH_YOUTUBE_WATCH_TIME: "0"
+    ports:
+      - "127.0.0.1:8095:8080"
+    healthcheck:
+      test: ["CMD", "/usr/bin/miniflux", "-healthcheck", "auto"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    profiles: [app]
+    build:
+      # Contexte = racine : l'image embarque db/migrations et packs/
+      context: .
+      dockerfile: worker/Dockerfile
+    container_name: kalivigie-dev-worker
+    command: ["run"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://kalivigie:kalivigie@db:5432/kalivigie
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MINIFLUX_URL: http://miniflux:8080
+      MINIFLUX_API_KEY: ${MINIFLUX_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-m", "kalivigie_worker", "check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  app:
+    profiles: [app]
+    build:
+      context: app
+    container_name: kalivigie-dev-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Identifiants hors de l'URL : postgres.js complète avec PGUSER et PGPASSWORD
+      DATABASE_URL: postgres://db:5432/kalivigie
+      # Rôle applicatif sans droit de DDL (créé par db/init/), pas le propriétaire
+      PGUSER: kalivigie_app
+      PGPASSWORD: kalivigie_app
+      ORIGIN: http://localhost:3010
+    ports:
+      - "127.0.0.1:3010:3000"
+
+volumes:
+  db_data:

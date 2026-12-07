@@ -42,7 +42,7 @@ Miniflux ──API──► worker (Python) ──► Postgres + pgvector ◄─
 | Composant | Choix | Pourquoi |
 |---|---|---|
 | Collecte | Miniflux, texte complet activé | gère flux, extraction du texte et API |
-| Worker | Python 3.12 : sentence-transformers, httpx, psycopg, planificateur intégré | écosystème embeddings/NLP |
+| Worker | Python 3.13 : sentence-transformers, httpx, psycopg, planificateur intégré | écosystème embeddings/NLP |
 | Embeddings | `multilingual-e5-small` sur CPU | FR et EN, ~120 M paramètres |
 | Base | Postgres 16 + pgvector | vecteurs, plein texte et données au même endroit |
 | LLM | OpenRouter, modèle défini **par tâche** dans la config, `data_collection: deny` | changer de modèle sans toucher au code |
