@@ -3,6 +3,8 @@
 # Génère les secrets absents (ceux déjà présents sont gardés) → policy + AppRole kalivigie-prod
 # → /etc/bao/kalivigie/role_id et secret_id. L'agent.hcl vient du dépôt, installé par stack-sync
 # au premier déploiement (tag signé). Idempotent. N'affiche aucun secret.
+# MINIFLUX_API_KEY : emplacement vide à la création ; la clé ne naît que dans l'interface de Miniflux
+# (Réglages > Clés d'API), puis se pose avec « set MINIFLUX_API_KEY » (voir README.md).
 # Ne crée pas les clés de service (MINIFLUX_API_KEY, OPENROUTER_API_KEY, NTFY_*, SMTP_*, KEYCLOAK_*) :
 # facultatives, gardées à chaque relance. Pour en poser une, saisie masquée au terminal (ssh -t),
 # jamais dans un fichier ni dans l'historique : ajouter « set NOM » après le script.
@@ -76,3 +78,4 @@ echo "== 5. reste à poser à la main"
 for k in MINIFLUX_API_KEY OPENROUTER_API_KEY; do
   [ -n "$(keep "$APP" "$k" "")" ] || echo "  $k absente (P1 / P3) : setup-bao.sh set $k"
 done
+[ -n "$(keep "$APP" MINIFLUX_API_KEY "")" ] || echo "  (MINIFLUX_API_KEY : créer d'abord la clé dans l'interface de Miniflux, voir README.md)"

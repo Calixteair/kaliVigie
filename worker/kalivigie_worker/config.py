@@ -24,6 +24,9 @@ class Config:
     log_level: str = "INFO"
     miniflux_url: str | None = None
     miniflux_api_key: str | None = None
+    miniflux_username: str | None = None
+    miniflux_password: str | None = None
+    packs_dir: Path = _ROOT / "packs"
     openrouter_api_key: str | None = None
     ntfy_url: str | None = None
     ntfy_topic: str | None = None
@@ -90,6 +93,11 @@ def _migrations_dir(env: Mapping[str, str]) -> Path:
     return Path(raw) if raw else _ROOT / "db" / "migrations"
 
 
+def _packs_dir(env: Mapping[str, str]) -> Path:
+    raw = _opt(env, "PACKS_DIR")
+    return Path(raw) if raw else _ROOT / "packs"
+
+
 def load_config(env: Mapping[str, str] | None = None) -> Config:
     """Construit la configuration ; seule DATABASE_URL est obligatoire."""
     env = os.environ if env is None else env
@@ -102,6 +110,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         log_level=_log_level(env),
         miniflux_url=_opt(env, "MINIFLUX_URL"),
         miniflux_api_key=_opt(env, "MINIFLUX_API_KEY"),
+        miniflux_username=_opt(env, "MINIFLUX_USERNAME"),
+        miniflux_password=_opt(env, "MINIFLUX_PASSWORD"),
+        packs_dir=_packs_dir(env),
         openrouter_api_key=_opt(env, "OPENROUTER_API_KEY"),
         ntfy_url=_opt(env, "NTFY_URL"),
         ntfy_topic=_opt(env, "NTFY_TOPIC"),

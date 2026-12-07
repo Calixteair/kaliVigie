@@ -45,8 +45,12 @@ services:
       CREATE_ADMIN: "1"
       ADMIN_USERNAME: admin
       ADMIN_PASSWORD: admin-dev-seulement
-      # Interrogation des flux toutes les 30 minutes
+      # Interrogation des flux toutes les 30 minutes, 50 flux par cycle au plus
       POLLING_FREQUENCY: "30"
+      BATCH_SIZE: "50"
+      # Le worker copie les entrées dans sa base : Miniflux n'en garde que 30 jours
+      CLEANUP_ARCHIVE_READ_DAYS: "30"
+      CLEANUP_ARCHIVE_UNREAD_DAYS: "30"
       FETCH_YOUTUBE_WATCH_TIME: "0"
     ports:
       - "127.0.0.1:8095:8080"
@@ -72,7 +76,10 @@ services:
       DATABASE_URL: postgres://kalivigie:kalivigie@db:5432/kalivigie
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MINIFLUX_URL: http://miniflux:8080
+      # Sans clé d'API, le worker s'authentifie avec le compte admin de dev de Miniflux (ci-dessus)
       MINIFLUX_API_KEY: ${MINIFLUX_API_KEY:-}
+      MINIFLUX_USERNAME: admin
+      MINIFLUX_PASSWORD: admin-dev-seulement
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-m", "kalivigie_worker", "check"]

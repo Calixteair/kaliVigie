@@ -59,6 +59,10 @@ services:
       ADMIN_USERNAME: ${MINIFLUX_ADMIN_USERNAME:?err}
       ADMIN_PASSWORD: ${MINIFLUX_ADMIN_PASSWORD:?err}
       POLLING_FREQUENCY: "30"
+      BATCH_SIZE: "50"
+      # Le worker copie les entrées dans sa base : Miniflux n'en garde que 30 jours
+      CLEANUP_ARCHIVE_READ_DAYS: "30"
+      CLEANUP_ARCHIVE_UNREAD_DAYS: "30"
       FETCH_YOUTUBE_WATCH_TIME: "0"
     tmpfs:
       - /tmp
@@ -83,6 +87,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:?err}:${POSTGRES_PASSWORD:?err}@kalivigie-db:5432/${POSTGRES_DB:?err}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MINIFLUX_URL: http://kalivigie-miniflux:8080
+      # Clé d'API créée dans l'interface de Miniflux, posée dans OpenBao (README.md, étape 6)
       MINIFLUX_API_KEY: ${MINIFLUX_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       NTFY_URL: ${NTFY_URL:-}

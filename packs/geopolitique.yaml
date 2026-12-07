@@ -1,0 +1,199 @@
+id: geopolitique
+nom: Géopolitique et conflits
+version: 1
+description: Conflits, diplomatie et crises internationales, avec l'origine de chaque source pour distinguer affirmation d'un camp et confirmation indépendante.
+fenetre_jours: 7
+exige_origine: true
+# Libellés d'`origine` (une seule règle, appliquée à toutes les sources, avec `groupe` pour le propriétaire) :
+#   officiel <pays>          gouvernement, ministère, présidence (source primaire de sa propre position)
+#   ONU                      organisations des Nations unies
+#   agence d'État <pays>     agence de presse contrôlée par l'État
+#   média d'État <pays>      média sous contrôle gouvernemental (ligne éditoriale = celle de l'État)
+#   média public <pays>      financement public, sans contrôle éditorial gouvernemental direct
+#   média privé <pays>       média à capitaux privés
+#   OSINT                    enquête en sources ouvertes
+#   think tank <pays|INT>    centre de recherche ou d'analyse (INT = international)
+# `groupe` : propriétaire ou groupe commun (ex. France Médias Monde pour France 24 et RFI), renseigné pour
+# tout média d'État ou public, afin de ne pas compter deux fois une même voix comme confirmation indépendante.
+# Sanctions UE : relecture du 2026-12-07, sans source vérifiée ; on n'affirme pas ici que ces médias ne sont
+# pas visés par des sanctions de l'UE. À revérifier dans le registre officiel (EU Sanctions Map) à chaque ajout.
+sources:
+  # Sources officielles
+  # en.kremlin.ru ne répond qu'en http (le https échoue) : d'où http_autorise. Flux testé le 2026-12-07, entrées de la veille.
+  - nom: Kremlin, actualités du président
+    url: http://en.kremlin.ru/events/president/news/feed
+    niveau: officiel
+    primaire: true
+    origine: officiel RU
+    langue: en
+    http_autorise: true
+  - nom: Maison-Blanche, actualités
+    url: https://www.whitehouse.gov/news/feed/
+    niveau: officiel
+    primaire: true
+    origine: officiel US
+    langue: en
+  - nom: Département de la Défense US
+    url: https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=10
+    niveau: officiel
+    primaire: true
+    origine: officiel US
+    langue: en
+  - nom: Foreign, Commonwealth and Development Office (UK)
+    url: https://www.gov.uk/government/organisations/foreign-commonwealth-development-office.atom
+    niveau: officiel
+    primaire: true
+    origine: officiel UK
+    langue: en
+  - nom: Ministry of Defence (UK)
+    url: https://www.gov.uk/government/organisations/ministry-of-defence.atom
+    niveau: officiel
+    primaire: true
+    origine: officiel UK
+    langue: en
+  - nom: ONU Info (français)
+    url: https://news.un.org/feed/subscribe/fr/news/all/rss.xml
+    niveau: officiel
+    primaire: true
+    origine: ONU
+    langue: fr
+  # Agences et médias d'État (contrôle gouvernemental : leur ligne éditoriale est celle de l'État)
+  - nom: TASS
+    url: https://tass.com/rss/v2.xml
+    niveau: média
+    origine: agence d'État RU
+    langue: en
+    groupe: TASS
+  - nom: Ukrinform
+    url: https://www.ukrinform.net/rss/block-lastnews
+    niveau: média
+    origine: agence d'État UA
+    langue: en
+    groupe: Ukrinform
+  - nom: IRNA
+    url: https://en.irna.ir/rss
+    niveau: média
+    origine: agence d'État IR
+    langue: en
+    groupe: IRNA
+  # Seul flux public trouvé (2026-12-07) : un flux de syndication Outbrain, pas un flux d'actualité (50 entrées aux dates dispersées
+  # de décembre 2025 à octobre 2026, peu de nouveautés). Pas de flux direct : toutes les variantes /rss/*.xml testées répondent 404.
+  # À surveiller, à retirer s'il reste muet.
+  - nom: Global Times
+    url: https://www.globaltimes.cn/rss/outbrain.xml
+    niveau: média
+    origine: média d'État CN
+    langue: en
+    groupe: People's Daily
+  # Réseau financé et détenu par l'État du Qatar, direction nommée par l'émir : classé média d'État.
+  - nom: Al Jazeera
+    url: https://www.aljazeera.com/xml/rss/all.xml
+    niveau: média
+    origine: média d'État QA
+    langue: en
+    groupe: Al Jazeera Media Network
+  # Médias publics (financement public, sans contrôle éditorial gouvernemental direct)
+  - nom: France 24
+    url: https://www.france24.com/fr/rss
+    niveau: média
+    origine: média public FR
+    langue: fr
+    groupe: France Médias Monde
+  - nom: RFI, monde
+    url: https://www.rfi.fr/fr/monde/rss
+    niveau: média
+    origine: média public FR
+    langue: fr
+    groupe: France Médias Monde
+  - nom: BBC News, World
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+    niveau: média
+    origine: média public UK
+    langue: en
+    groupe: BBC
+  # Financé par le Congrès américain via l'USAGM, avec charte d'indépendance éditoriale : média public, pas média d'État.
+  - nom: Radio Free Europe / Radio Liberty
+    url: https://www.rferl.org/api/epiqq
+    niveau: média
+    origine: média public US
+    langue: en
+    groupe: USAGM
+  # Médias privés
+  - nom: Le Monde, International
+    url: https://www.lemonde.fr/international/rss_full.xml
+    niveau: média
+    origine: média privé FR
+    langue: fr
+    groupe: Groupe Le Monde
+  - nom: The Kyiv Independent
+    url: https://www.kyivindependent.com/news-archive/rss/
+    niveau: média
+    origine: média privé UA
+    langue: en
+  # OSINT et analyse
+  - nom: Bellingcat
+    url: https://www.bellingcat.com/feed/
+    niveau: référence
+    primaire: true
+    origine: OSINT
+    langue: en
+  - nom: International Crisis Group
+    url: https://www.crisisgroup.org/rss.xml
+    niveau: référence
+    origine: think tank INT
+    langue: en
+  - nom: IRIS
+    url: https://www.iris-france.org/feed/
+    niveau: référence
+    origine: think tank FR
+    langue: fr
+  - nom: War on the Rocks
+    url: https://warontherocks.com/feed/
+    niveau: référence
+    origine: think tank US
+    langue: en
+entites:
+  regex: ['\b(?:Résolution|Resolution) \d{3,4}\b']
+  liste:
+    - Ukraine
+    - Russie
+    - Russia
+    - Gaza
+    - Israël
+    - Israel
+    - Hamas
+    - Hezbollah
+    - Iran
+    - Syrie
+    - Syria
+    - Chine
+    - China
+    - Taïwan
+    - Taiwan
+    - Corée du Nord
+    - North Korea
+    - OTAN
+    - NATO
+    - Union européenne
+    - ONU
+    - Conseil de sécurité
+    - Poutine
+    - Putin
+    - Zelensky
+    - Trump
+    - Netanyahou
+    - Xi Jinping
+    - Mer Rouge
+    - Sahel
+    - Soudan
+    - Arménie
+    - Azerbaïdjan
+nouveau_si:
+  - nouvelle frappe ou offensive confirmée
+  - cessez-le-feu ou négociation annoncé
+  - sanctions adoptées
+  - déclaration officielle d'un des camps
+  - résolution du Conseil de sécurité
+  - confirmation par une source indépendante
+  - nouvelle source primaire
+urgent_si: "escalade majeure confirmée par au moins deux sources indépendantes OU usage d'armes non conventionnelles OU cessez-le-feu signé ou rompu"

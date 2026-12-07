@@ -58,3 +58,18 @@ def test_mask_url(url: str, attendu: str) -> None:
     result = mask_url(url)
     assert result == attendu
     assert "secret" not in result
+
+
+def test_miniflux_et_packs() -> None:
+    cfg = load_config(
+        {
+            "DATABASE_URL": "x",
+            "MINIFLUX_USERNAME": "admin",
+            "MINIFLUX_PASSWORD": "mdp-secret",
+            "PACKS_DIR": "/p",
+        }
+    )
+    assert cfg.miniflux_username == "admin"
+    assert cfg.packs_dir == Path("/p")
+    assert "mdp-secret" not in repr(cfg)
+    assert load_config({"DATABASE_URL": "x"}).packs_dir.name == "packs"

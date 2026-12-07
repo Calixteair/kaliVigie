@@ -32,6 +32,8 @@ template_config {
   static_secret_render_interval = "1h"
 }
 
+# MINIFLUX_API_KEY (secret .../app) : clé créée dans l'interface de Miniflux puis posée par
+# « setup-bao.sh set MINIFLUX_API_KEY » ; rendue vide tant qu'elle n'existe pas.
 template {
   destination = "/run/kalivigie/.env"
   perms       = "0640"

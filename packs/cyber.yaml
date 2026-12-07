@@ -1,0 +1,145 @@
+id: cyber
+nom: Cybersécurité
+version: 1
+description: Vulnérabilités, exploitations actives, incidents et avis des autorités et de la presse spécialisée, FR et EN.
+fenetre_jours: 14
+exige_origine: false
+sources:
+  # Autorités et émetteurs primaires
+  - nom: CERT-FR, alertes
+    url: https://www.cert.ssi.gouv.fr/alerte/feed/
+    niveau: officiel
+    primaire: true
+    langue: fr
+  - nom: CERT-FR, avis
+    url: https://www.cert.ssi.gouv.fr/avis/feed/
+    niveau: officiel
+    primaire: true
+    langue: fr
+  - nom: CERT-FR, actualités
+    url: https://www.cert.ssi.gouv.fr/actualite/feed/
+    niveau: officiel
+    primaire: true
+    langue: fr
+  - nom: CERT-FR, menaces et incidents (CTI)
+    url: https://www.cert.ssi.gouv.fr/cti/feed/
+    niveau: officiel
+    primaire: true
+    langue: fr
+  # Les flux RSS de CISA (cisa.gov) répondent « Access Denied » aux clients automatisés : seul le JSON KEV est lisible.
+  - nom: CISA KEV
+    connecteur: cisa_kev
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    niveau: officiel
+    primaire: true
+    langue: en
+    parametres: {}
+  - nom: NCSC UK
+    url: https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml
+    niveau: officiel
+    primaire: true
+    langue: en
+  - nom: Centre canadien pour la cybersécurité, alertes et avis
+    url: https://www.cyber.gc.ca/api/cccs/atom/v1/get?feed=alerts_advisories&lang=en
+    niveau: officiel
+    primaire: true
+    langue: en
+  # Recherche et références techniques
+  - nom: SANS Internet Storm Center
+    url: https://isc.sans.edu/rssfeed_full.xml
+    niveau: référence
+    primaire: true
+    langue: en
+  - nom: Google Project Zero
+    url: https://googleprojectzero.blogspot.com/feeds/posts/default
+    niveau: référence
+    primaire: true
+    langue: en
+  - nom: GitHub Blog, sécurité
+    url: https://github.blog/security/feed/
+    niveau: référence
+    primaire: true
+    langue: en
+  - nom: Unit 42 (Palo Alto Networks)
+    url: https://unit42.paloaltonetworks.com/feed/
+    niveau: référence
+    primaire: true
+    langue: en
+  - nom: Krebs on Security
+    url: https://krebsonsecurity.com/feed/
+    niveau: référence
+    langue: en
+  - nom: Schneier on Security
+    url: https://www.schneier.com/feed/atom/
+    niveau: blog
+    langue: en
+  # Médias
+  # Le flux direct bleepingcomputer.com/feed/ est bloqué (Cloudflare) ; on passe par le miroir FeedBurner officiel.
+  - nom: BleepingComputer
+    url: https://feeds.feedburner.com/BleepingComputer
+    niveau: média
+    langue: en
+  - nom: The Record
+    url: https://therecord.media/feed
+    niveau: média
+    langue: en
+  - nom: The Hacker News
+    url: https://feeds.feedburner.com/TheHackersNews
+    niveau: média
+    langue: en
+  - nom: Help Net Security
+    url: https://www.helpnetsecurity.com/feed/
+    niveau: média
+    langue: en
+  - nom: Zataz
+    url: https://www.zataz.com/feed/
+    niveau: média
+    langue: fr
+  - nom: LeMagIT
+    url: https://www.lemagit.fr/rss/ContentSyndication.xml
+    niveau: média
+    langue: fr
+entites:
+  regex: ['CVE-\d{4}-\d{4,7}']
+  liste:
+    - Fortinet
+    - FortiOS
+    - FortiGate
+    - Ivanti
+    - Citrix
+    - NetScaler
+    - Microsoft Exchange
+    - Exchange Server
+    - OpenSSH
+    - OpenSSL
+    - Kubernetes
+    - VMware
+    - ESXi
+    - vCenter
+    - Palo Alto
+    - PAN-OS
+    - Cisco
+    - Juniper
+    - SonicWall
+    - F5 BIG-IP
+    - Check Point
+    - Atlassian Confluence
+    - Jenkins
+    - GitLab
+    - Apache Tomcat
+    - Linux kernel
+    - Windows
+    - Chrome
+    - Android
+    - Veeam
+    - MOVEit
+    - Zimbra
+    - Progress
+    - Barracuda
+nouveau_si:
+  - correctif publié
+  - exploitation active
+  - ajout KEV
+  - PoC publique
+  - nouvelle source primaire
+urgent_si: "ajout KEV OU exploitation active + produit de la liste"

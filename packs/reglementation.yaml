@@ -1,0 +1,154 @@
+id: reglementation
+nom: Réglementation tech FR/UE
+version: 1
+description: Textes, décisions et sanctions touchant le numérique, la cybersécurité, les données personnelles, l'IA et les télécoms en France et dans l'UE.
+fenetre_jours: 90
+exige_origine: false
+sources:
+  # Autorités
+  - nom: CNIL, actualités
+    url: https://www.cnil.fr/fr/rss.xml
+    niveau: officiel
+    primaire: true
+    langue: fr
+  - nom: CERT-FR, actualités
+    url: https://www.cert.ssi.gouv.fr/actualite/feed/
+    niveau: officiel
+    primaire: true
+    langue: fr
+  - nom: CEPD (EDPB), actualités
+    url: https://www.edpb.europa.eu/feed/news_en
+    niveau: officiel
+    primaire: true
+    langue: en
+  - nom: Contrôleur européen de la protection des données
+    url: https://www.edps.europa.eu/feed/news_en
+    niveau: officiel
+    primaire: true
+    langue: en
+  - nom: Commission européenne, stratégie numérique
+    url: https://digital-strategy.ec.europa.eu/en/rss.xml
+    niveau: officiel
+    primaire: true
+    langue: en
+  - nom: Commission européenne, communiqués
+    url: https://ec.europa.eu/commission/presscorner/api/rss?language=en
+    niveau: officiel
+    primaire: true
+    langue: en
+  - nom: Parlement européen, à la une
+    url: https://www.europarl.europa.eu/rss/doc/top-stories/fr.xml
+    niveau: officiel
+    primaire: true
+    langue: fr
+  - nom: Parlement européen, communiqués
+    url: https://www.europarl.europa.eu/rss/doc/press-releases/fr.xml
+    niveau: officiel
+    primaire: true
+    langue: fr
+  # Textes officiels (connecteurs lus par le worker, sans compte ni clé)
+  # EUR-Lex : requête SPARQL sur le Cellar, filtrée par concepts EuroVoc ; actes en vigueur seulement (CELEX commençant par 3).
+  - nom: EUR-Lex, actes du Journal officiel (L)
+    connecteur: eurlex
+    url: https://publications.europa.eu/webapi/rdf/sparql
+    niveau: officiel
+    primaire: true
+    langue: en
+    parametres:
+      # 3030 intelligence artificielle, 5181 protection des données, 2828 protection de la vie privée,
+      # 4488 traitement des données, 3027 criminalité informatique, 3033 piratage informatique,
+      # 6778 cryptographie, 6370 signature électronique, 4424 télécommunication, 6088 Internet
+      eurovoc: ["3030", "5181", "2828", "4488", "3027", "3033", "6778", "6370", "4424", "6088"]
+      celex_prefixes: ["3"]
+  # JORF : open data DILA (archives quotidiennes https://echanges.dila.gouv.fr/OPENDATA/JORF/), sans compte Légifrance.
+  # Filtre sur le titre complet des textes, mots-clés précis (pas « numérique » seul : radio numérique, concours...).
+  - nom: Journal officiel de la République française
+    connecteur: jorf
+    url: https://echanges.dila.gouv.fr/OPENDATA/JORF/
+    niveau: officiel
+    primaire: true
+    langue: fr
+    parametres:
+      mots_cles: [économie numérique, transition numérique, souveraineté numérique, cybersécurité, cyberattaque, système d'information, systèmes d'information, données à caractère personnel, protection des données, intelligence artificielle, communications électroniques, télécommunications, sécurité des réseaux, ANSSI, CNIL, Arcep, cryptologie]
+      natures: [LOI, ORDONNANCE, DECRET, ARRETE]
+  # Presse et analyse juridique
+  - nom: Next
+    url: https://next.ink/feed/
+    niveau: média
+    langue: fr
+  - nom: Euractiv France
+    url: https://www.euractiv.fr/feed/
+    niveau: média
+    langue: fr
+  - nom: Euractiv
+    url: https://www.euractiv.com/feed/
+    niveau: média
+    langue: en
+  - nom: Numerama, politique
+    url: https://www.numerama.com/politique/feed/
+    niveau: média
+    langue: fr
+  - nom: Village de la Justice
+    url: https://www.village-justice.com/articles/spip.php?page=backend
+    niveau: communauté
+    langue: fr
+  - nom: Dalloz actualité
+    url: https://www.dalloz-actualite.fr/rss.xml
+    niveau: référence
+    langue: fr
+  - nom: noyb
+    url: https://noyb.eu/en/rss
+    niveau: communauté
+    langue: en
+  - nom: La Quadrature du Net
+    url: https://www.laquadrature.net/feed/
+    niveau: communauté
+    langue: fr
+entites:
+  regex:
+    - 'Règlement \(UE\) \d{4}/\d+'
+    - 'Regulation \(EU\) \d{4}/\d+'
+    - 'Directive \(UE\) \d{4}/\d+'
+    - 'Directive \(EU\) \d{4}/\d+'
+    - 'COM\(\d{4}\) \d+'
+    - 'n° ?\d{4}-\d+ du \d{1,2}(?:er)? \w+ \d{4}'
+  liste:
+    - RGPD
+    - GDPR
+    - AI Act
+    - règlement sur l'IA
+    - NIS 2
+    - NIS2
+    - DORA
+    - Cyber Resilience Act
+    - Data Act
+    - Data Governance Act
+    - Digital Services Act
+    - Digital Markets Act
+    - DSA
+    - DMA
+    - eIDAS
+    - ePrivacy
+    - Chat Control
+    - SREN
+    - loi Informatique et Libertés
+    - CNIL
+    - CEPD
+    - EDPB
+    - ENISA
+    - Arcep
+    - ANSSI
+    - Commission européenne
+    - Conseil d'État
+    - cloud souverain
+    - SecNumCloud
+    - Schrems
+    - Data Privacy Framework
+nouveau_si:
+  - texte publié au JO
+  - adoption ou vote
+  - nouvelle étape de la procédure
+  - sanction ou décision d'une autorité
+  - entrée en vigueur ou date d'application
+  - nouvelle source primaire
+urgent_si: "entrée en vigueur sous 30 jours d'un texte ciblant la cybersécurité ou les données personnelles OU sanction supérieure à 10 millions d'euros"

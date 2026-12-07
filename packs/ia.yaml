@@ -1,0 +1,128 @@
+id: ia
+nom: IA et sécurité de l'IA
+version: 1
+description: Publications des laboratoires, recherche en sécurité et alignement, incidents et presse spécialisée sur l'IA.
+fenetre_jours: 10
+exige_origine: false
+sources:
+  # Laboratoires
+  # Anthropic n'a pas de flux RSS officiel. Ces deux flux sont générés chaque jour depuis anthropic.com par un tiers
+  # (dépôt communautaire Olshansk/rss-feeds) : ni officiels ni émetteurs du fait, d'où `communauté` et `primaire: false`.
+  # À remplacer si Anthropic en publie un.
+  - nom: Anthropic, actualités
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml
+    niveau: communauté
+    langue: en
+  - nom: Anthropic, recherche
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_research.xml
+    niveau: communauté
+    langue: en
+  - nom: OpenAI
+    url: https://openai.com/news/rss.xml
+    niveau: officiel
+    primaire: true
+    langue: en
+  - nom: Google DeepMind
+    url: https://deepmind.google/blog/rss.xml
+    niveau: officiel
+    primaire: true
+    langue: en
+  # Hugging Face (blog) retiré le 2026-12-07 : flux sans aucun texte (titre et lien seulement), 928 entrées au premier
+  # passage (829 sans contenu), surtout des sorties de modèles et billets communautaires, peu liés à la sécurité de l'IA.
+  # Sécurité, évaluation et alignement
+  - nom: METR
+    url: https://metr.org/feed.xml
+    niveau: référence
+    primaire: true
+    langue: en
+  - nom: Alignment Forum
+    url: https://www.alignmentforum.org/feed.xml
+    niveau: communauté
+    langue: en
+  - nom: AI Incident Database
+    url: https://incidentdatabase.ai/rss.xml
+    niveau: référence
+    primaire: true
+    langue: en
+  - nom: CSET Georgetown
+    url: https://cset.georgetown.edu/feed/
+    niveau: référence
+    langue: en
+  - nom: Trail of Bits
+    url: https://blog.trailofbits.com/feed/
+    niveau: référence
+    primaire: true
+    langue: en
+  # Analyse et veille
+  - nom: Simon Willison
+    url: https://simonwillison.net/atom/everything/
+    niveau: blog
+    langue: en
+  - nom: Import AI
+    url: https://importai.substack.com/feed
+    niveau: blog
+    langue: en
+  - nom: Interconnects
+    url: https://www.interconnects.ai/feed
+    niveau: blog
+    langue: en
+  # Médias
+  - nom: MIT Technology Review, IA
+    url: https://www.technologyreview.com/topic/artificial-intelligence/feed
+    niveau: média
+    langue: en
+  - nom: Ars Technica, IA
+    url: https://arstechnica.com/ai/feed/
+    niveau: média
+    langue: en
+  - nom: Le Monde, intelligence artificielle
+    url: https://www.lemonde.fr/intelligence-artificielle/rss_full.xml
+    niveau: média
+    langue: fr
+  - nom: ActuIA
+    url: https://www.actuia.com/feed/
+    niveau: média
+    langue: fr
+  - nom: LeMagIT
+    url: https://www.lemagit.fr/rss/ContentSyndication.xml
+    niveau: média
+    langue: fr
+entites:
+  regex: ['CVE-\d{4}-\d{4,7}', 'GPT-\d+(?:\.\d+)?', 'Claude (?:\d|Opus|Sonnet|Haiku)\S*', 'Gemini \d+(?:\.\d+)?', 'Llama \d+(?:\.\d+)?']
+  liste:
+    - Anthropic
+    - OpenAI
+    - Google DeepMind
+    - Meta AI
+    - Mistral AI
+    - xAI
+    - DeepSeek
+    - Qwen
+    - Hugging Face
+    - Claude
+    - ChatGPT
+    - Gemini
+    - Llama
+    - Mistral
+    - Grok
+    - prompt injection
+    - jailbreak
+    - alignment
+    - alignement
+    - red teaming
+    - agentic misalignment
+    - model weights
+    - data poisoning
+    - AI Act
+    - Responsible Scaling Policy
+    - AI Safety Institute
+    - METR
+    - MCP
+nouveau_si:
+  - nouveau modèle publié
+  - nouvelle évaluation de sécurité
+  - incident documenté
+  - vulnérabilité d'un système d'IA
+  - changement de politique d'un laboratoire
+  - nouvelle source primaire
+urgent_si: "incident ou vulnérabilité d'IA exploité activement OU retrait ou suspension d'un modèle pour raison de sécurité"

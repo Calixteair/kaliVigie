@@ -12,7 +12,8 @@ FROM python:3.13.9-slim-bookworm
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    MIGRATIONS_DIR=/app/db/migrations
+    MIGRATIONS_DIR=/app/db/migrations \
+    PACKS_DIR=/app/packs
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin worker
 COPY --from=build /opt/venv /opt/venv
 WORKDIR /app

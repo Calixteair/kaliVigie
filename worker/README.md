@@ -7,14 +7,36 @@ Worker Python de kaliVigie : migrations SQL, planificateur, collecte (à partir 
 ```
 python -m kalivigie_worker migrate   # applique db/migrations/NNNN_*.sql
 python -m kalivigie_worker check     # code 0 si DB joignable et aucune migration en attente
-python -m kalivigie_worker run       # migrate puis boucle du planificateur (heartbeat 60 s)
+python -m kalivigie_worker sync      # packs/*.yaml -> base, puis Miniflux (catégories, flux) s'il est configuré
+python -m kalivigie_worker ingest    # entrées Miniflux -> table articles (Miniflux obligatoire)
+python -m kalivigie_worker connectors  # connecteurs (CISA KEV, EUR-Lex, JORF) -> table articles
+python -m kalivigie_worker run       # migrate puis boucle du planificateur :
+                                     #   sync_packs au démarrage puis toutes les heures,
+                                     #   connectors juste après, puis toutes les heures,
+                                     #   ingest_miniflux toutes les 15 min, heartbeat 60 s
 ```
+
+`sync` est idempotent : une source retirée des packs est désactivée (jamais supprimée) et son flux
+Miniflux désactivé ; un flux refusé par Miniflux est logué sans arrêter les autres (code retour 1).
+Les sources `connecteur` ne vivent qu'en base.
+
+`connectors` exécute les connecteurs (CISA KEV, EUR-Lex, JORF ; voir `docs/connecteurs.md`) pour les
+sources `connecteur` actives en base (donc après un `sync`) et insère les articles ; code retour 1 si une
+source est en erreur. Dans `run`, la tâche tourne toutes les heures, juste après le premier `sync_packs`.
+Chaque source a une échéance totale (`parametres.echeance_secondes`, défaut 300 s), toutes les réponses
+sont lues avec une taille bornée (20 Mo) et le XML passe par `defusedxml` (DTD refusées). Un élément
+fautif est ignoré et compté (`ignores`) sans bloquer la source.
 
 ## Variables d'environnement
 
 `DATABASE_URL` (obligatoire), `LOG_LEVEL` (défaut `INFO`), `MIGRATIONS_DIR` (défaut
 `db/migrations` à la racine du dépôt ; `/app/db/migrations` dans l'image). Les autres variables
-(Miniflux, OpenRouter, ntfy, SMTP) sont optionnelles en P0 : voir `docs/p0-contrat.md`.
+(OpenRouter, ntfy, SMTP) sont optionnelles : voir `docs/p0-contrat.md`.
+
+Miniflux (P1) : `MINIFLUX_URL` avec `MINIFLUX_API_KEY` (prod) ou, en dev, `MINIFLUX_USERNAME` et
+`MINIFLUX_PASSWORD`. Sans ces variables, `sync` ne touche que la base et la tâche d'ingestion se
+contente de loguer. `PACKS_DIR` : dossier des packs (défaut `packs/` à la racine, `/app/packs` dans
+l'image). Les identifiants ne figurent jamais dans les logs ni dans `repr(Config)`.
 
 ## Développement
 

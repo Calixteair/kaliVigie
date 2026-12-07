@@ -1,0 +1,67 @@
+{
+ "head": {
+  "link": [],
+  "vars": [
+   "celex",
+   "date",
+   "title"
+  ]
+ },
+ "results": {
+  "distinct": false,
+  "ordered": true,
+  "bindings": [
+   {
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "32026D0569"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-19"
+    },
+    "title": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "Décision (UE) 2026/569 du Conseil du 19 novembre 2026 concernant les règles de sécurité aux fins de la protection des informations classifiées de l’Union européenne et abrogeant la décision 2013/488/UE"
+    }
+   },
+   {
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026XG06059"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-17"
+    },
+    "title": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "Avis à l'attention de l'entité faisant l'objet des mesures restrictives prévues par la décision (PESC) 2019/797 du Conseil, modifiée par la décision (PESC) 2026/2546 du Conseil, et par le règlement (UE) 2019/796 du Conseil, mis en œuvre par le règlement d'exécution (UE) 2026/2550 du Conseil concernant des mesures restrictives contre les cyberattaques qui menacent l'Union ou ses États membres"
+    }
+   },
+   {
+    "celex": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#string",
+     "value": "52026XC06005"
+    },
+    "date": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-11-12"
+    },
+    "title": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "Communication de la Commission — Lignes directrices relatives à la mise en œuvre des obligations de transparence pour certains systèmes d’IA au titre de l’article 50 du règlement (UE) 2024/1689 (règlement sur l’IA)"
+    }
+   }
+  ]
+ }
+}
