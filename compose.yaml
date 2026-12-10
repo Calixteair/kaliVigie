@@ -81,6 +81,24 @@ services:
       MINIFLUX_USERNAME: admin
       MINIFLUX_PASSWORD: admin-dev-seulement
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Regroupement en sujets : cosinus recentré sur le corpus (docs/p2-reglage.md)
+      SEUIL_SIMILARITE: ${SEUIL_SIMILARITE:-0.72}
+      CENTRER_CORPUS: ${CENTRER_CORPUS:-1}
+      # Juge LLM du regroupement (OpenRouter) : le local propose, le LLM tranche. Sans clé,
+      # repli sur SEUIL_SIMILARITE. Plafond de dépense mensuel en dollars.
+      SEUIL_CANDIDAT: ${SEUIL_CANDIDAT:-0.5}
+      SEUIL_AUTO: ${SEUIL_AUTO:-1.0}
+      JUGE_ENTITES: ${JUGE_ENTITES:-1}
+      LLM_MODELE_JUGE: ${LLM_MODELE_JUGE:-mistralai/mistral-small-2603}
+      LLM_BUDGET_MENSUEL_USD: ${LLM_BUDGET_MENSUEL_USD:-10}
+      # Durée maximale d'un passage planifié de l'analyse, en secondes
+      ANALYSE_BUDGET_SECONDES: ${ANALYSE_BUDGET_SECONDES:-600}
+      # Dev seulement, absent de la prod : autorise les commandes destructives (analyse --reinitialiser)
+      KALIVIGIE_DEV: "1"
+    # Mêmes plafonds qu'en prod (deploy/prod/compose.yaml) : la mémoire se règle ici, pas en prod
+    mem_limit: 1536m
+    mem_reservation: 512m
+    cpus: 1.0
     healthcheck:
       test: ["CMD", "python", "-m", "kalivigie_worker", "check"]
       interval: 30s

@@ -1,6 +1,7 @@
 import os
 import signal
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,8 @@ def test_run_enregistre_les_taches(monkeypatch: pytest.MonkeyPatch) -> None:
     assert taches["sync_packs"] == 3600.0
     assert taches["ingest_miniflux"] == 900.0
     assert taches["connectors"] == 3600.0
+    assert taches["analyse"] == 300.0
+    assert taches["sommeil"] == 3600.0
 
 
 def test_tache_ingestion_sans_miniflux_ne_fait_rien(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -146,3 +149,190 @@ def test_tache_connectors_appelle_la_commande(monkeypatch: pytest.MonkeyPatch) -
     cfg = config()
     cli._connectors_task(cfg)
     assert appels == [cfg]
+
+
+def test_embedder_cree_une_seule_fois(monkeypatch: pytest.MonkeyPatch) -> None:
+    crees: list[tuple[str, Path]] = []
+
+    class FauxEmbedder:
+        def __init__(self, modele: str, cache_dir: Path) -> None:
+            crees.append((modele, cache_dir))
+
+    monkeypatch.setattr(cli, "Embedder", FauxEmbedder)
+    monkeypatch.setattr(cli, "_embedders", {})
+    cfg = config()
+    assert cli.get_embedder(cfg) is cli.get_embedder(cfg)
+    assert len(crees) == 1
+
+
+def _faux_regrouper(monkeypatch: pytest.MonkeyPatch, analyses: list[int]) -> list[int]:
+    """`regrouper` renvoyant successivement ces nombres d'analyses ; trace les limites."""
+    limites: list[int] = []
+
+    def faux(
+        _c: object,
+        _e: object,
+        _x: object,
+        _p: object,
+        _s: float,
+        limite: int,
+        centrer: bool,
+        arbitrage: object,
+        modele: str,
+        arret: object,
+    ) -> object:
+        assert centrer
+        limites.append(limite)
+        return cli.RegroupementReport(analyses=analyses[len(limites) - 1])
+
+    @contextmanager
+    def verrou_libre(_conn: object) -> Iterator[bool]:
+        yield True
+
+    monkeypatch.setattr(cli, "verrou_analyse", verrou_libre)
+    monkeypatch.setattr(cli, "connect", lambda _url: FausseConn())
+    monkeypatch.setattr(cli, "get_embedder", lambda _c: object())
+    monkeypatch.setattr(cli, "Extracteur", lambda _p: object())
+    monkeypatch.setattr(cli, "regrouper", faux)
+    return limites
+
+
+def test_analyse_boucle_jusqu_a_epuisement(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    limites = _faux_regrouper(monkeypatch, [200, 200, 15, 0])
+    rapport = cli.analyser(config(packs_dir=tmp_path), 2000)
+    assert limites == [200] * 4
+    assert rapport.analyses == 415
+
+
+def test_analyse_respecte_la_limite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    limites = _faux_regrouper(monkeypatch, [200, 50, 0])
+    rapport = cli.analyser(config(packs_dir=tmp_path), 250)
+    assert limites == [200, 50]
+    assert rapport.analyses == 250
+
+
+def test_analyse_s_arrete_si_rien_n_avance(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    limites = _faux_regrouper(monkeypatch, [0])
+    cli.analyser(config(packs_dir=tmp_path), 2000)
+    assert limites == [200]
+
+
+def test_analyse_s_arrete_quand_l_arret_est_demande(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    limites = _faux_regrouper(monkeypatch, [200, 200, 200])
+    arret_demande: list[bool] = []
+    original = cli.regrouper
+
+    def regrouper_puis_arret(*a: Any, **kw: Any) -> object:
+        arret_demande.append(True)  # demandé pendant le premier lot
+        return original(*a, **kw)
+
+    monkeypatch.setattr(cli, "regrouper", regrouper_puis_arret)
+    rapport = cli.analyser(config(packs_dir=tmp_path), 2000, lambda: bool(arret_demande))
+    assert limites == [200]
+    assert rapport.analyses == 200
+
+
+def test_analyse_budget_de_temps_epuise(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    limites = _faux_regrouper(monkeypatch, [200])
+    rapport = cli.analyser(config(packs_dir=tmp_path, analyse_budget_s=-1.0), 2000)
+    assert (limites, rapport.analyses) == ([], 0)
+
+
+def test_analyse_des_echecs_en_tete_ne_stoppent_pas_la_boucle(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    limites = _faux_regrouper(monkeypatch, [0, 0, 150, 0])
+    erreurs = iter([5, 5, 0, 0])
+    original = cli.regrouper
+
+    def avec_erreurs(*a: Any, **kw: Any) -> object:
+        rapport = original(*a, **kw)
+        rapport.erreurs = next(erreurs)  # type: ignore[attr-defined]
+        return rapport
+
+    monkeypatch.setattr(cli, "regrouper", avec_erreurs)
+    rapport = cli.analyser(config(packs_dir=tmp_path), 2000)
+    assert len(limites) == 4
+    assert (rapport.analyses, rapport.erreurs) == (150, 10)
+
+
+def test_analyse_ignoree_si_une_autre_tourne(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    limites = _faux_regrouper(monkeypatch, [200])
+
+    @contextmanager
+    def occupe(_conn: object) -> Iterator[bool]:
+        yield False
+
+    monkeypatch.setattr(cli, "verrou_analyse", occupe)
+    rapport = cli.analyser(config(packs_dir=tmp_path), 2000)
+    assert (limites, rapport.analyses) == ([], 0)
+
+
+def test_commande_analyse_limite(monkeypatch: pytest.MonkeyPatch) -> None:
+    vus: list[int | None] = []
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h/db")
+    monkeypatch.setattr(cli, "cmd_analyse", lambda _c, limite=None: vus.append(limite) or 0)
+    assert cli.main(["analyse", "--limite", "5"]) == 0
+    assert vus == [5]
+    with pytest.raises(SystemExit):
+        cli.main(["sync", "--limite", "5"])
+
+
+def test_reinitialiser_exige_oui_et_analyse(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h/db")
+    appels: list[str] = []
+    monkeypatch.setattr(cli, "cmd_reinitialiser", lambda _c: appels.append("reinit") or 0)
+    for argv in (["analyse", "--reinitialiser"], ["analyse", "--oui"], ["sync", "--oui"]):
+        with pytest.raises(SystemExit):
+            cli.main(argv)
+    assert appels == []
+    assert cli.main(["analyse", "--reinitialiser", "--oui"]) == 0
+    assert appels == ["reinit"]
+
+
+def test_arbitrage_sans_cle_pas_de_juge() -> None:
+    with cli.creer_arbitrage(config(), FausseConn()) as arb:  # type: ignore[arg-type]
+        assert arb.juge is None
+
+
+def test_arbitrage_avec_cle_et_seuils_de_la_config() -> None:
+    cfg = config(openrouter_api_key="k", seuil_candidat=0.4, seuil_auto=0.9)  # noqa: S106
+    with cli.creer_arbitrage(cfg, FausseConn()) as arb:  # type: ignore[arg-type]
+        assert arb.juge is not None
+        assert (arb.seuil_candidat, arb.seuil_auto) == (0.4, 0.9)
+        assert arb.ferme() is False
+
+
+def test_reinitialiser_exige_kalivigie_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    def pas_de_connexion(_url: str) -> None:
+        raise AssertionError("aucune connexion sans KALIVIGIE_DEV")
+
+    monkeypatch.setattr(cli, "connect", pas_de_connexion)
+    assert cli.cmd_reinitialiser(config()) == 1
+    assert cli.cmd_reinitialiser(config(dev=False)) == 1
+
+
+def test_reinitialiser_refus_de_la_base_donne_un_code_d_erreur(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(_conn: object) -> int:
+        raise cli.ReinitialisationRefusee("votes n'est pas vide")
+
+    monkeypatch.setattr(cli, "connect", lambda _url: FausseConn())
+    monkeypatch.setattr(cli, "reinitialiser", refuse)
+    assert cli.cmd_reinitialiser(config(dev=True)) == 1
+
+
+def test_reinitialiser_en_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "connect", lambda _url: FausseConn())
+    monkeypatch.setattr(cli, "reinitialiser", lambda _c: 3)
+    assert cli.cmd_reinitialiser(config(dev=True)) == 0
+
+
+def test_prod_sans_kalivigie_dev() -> None:
+    compose = Path(__file__).resolve().parents[2] / "deploy" / "prod" / "compose.yaml"
+    assert "KALIVIGIE_DEV" not in compose.read_text()

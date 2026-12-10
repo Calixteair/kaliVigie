@@ -1,3 +1,5 @@
+import re
+import time
 from pathlib import Path
 
 import pytest
@@ -210,3 +212,42 @@ def test_http_autorise_compare_entre_packs(tmp_path: Path) -> None:
     ecrire(tmp_path, "b.yaml", pack("b", sources=source(url, "    http_autorise: false\n")))
     with pytest.raises(PackError, match="http_autorise"):
         load_packs(tmp_path)
+
+
+def test_seuil_similarite_du_pack(tmp_path: Path) -> None:
+    ecrire(tmp_path, "p.yaml", pack(entete="seuil_similarite: 0.8\n"))
+    assert load_packs(tmp_path)[0].seuil_similarite == 0.8
+    ecrire(tmp_path, "p.yaml", pack())
+    assert load_packs(tmp_path)[0].seuil_similarite is None
+
+
+@pytest.mark.parametrize("valeur", ["1.5", "-0.1", "oui", "true"])
+def test_seuil_similarite_invalide(tmp_path: Path, valeur: str) -> None:
+    ecrire(tmp_path, "p.yaml", pack(entete=f"seuil_similarite: {valeur}\n"))
+    with pytest.raises(PackError, match="seuil_similarite"):
+        load_packs(tmp_path)
+
+
+# Une regex de pack s'exécute sur du texte venu du web : elle ne doit pas pouvoir bloquer le worker.
+ADVERSAIRES = (
+    "a" * 25_000,
+    "Claude Opus" + "x" * 25_000,
+    "CVE-2026-" + "1" * 25_000,
+    "GPT-" + "1" * 25_000 + "!",
+    "1." * 12_500,
+    " " * 25_000,
+    "A" * 25_000 + "!",
+    "(" * 25_000,
+)
+
+
+def test_regex_des_packs_sans_explosion():
+    packs = load_packs(Path(__file__).resolve().parents[2] / "packs")
+    motifs = [m for p in packs for m in p.entites.get("regex") or ()]
+    assert motifs
+    for motif in motifs:
+        compile_ = re.compile(motif)
+        for texte in ADVERSAIRES:
+            debut = time.perf_counter()
+            list(compile_.finditer(texte))
+            assert time.perf_counter() - debut < 0.1, f"regex trop lente : {motif}"

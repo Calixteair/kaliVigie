@@ -36,6 +36,7 @@ CLES_PACK = frozenset(
         "version",
         "description",
         "fenetre_jours",
+        "seuil_similarite",
         "exige_origine",
         "sources",
         "entites",
@@ -78,6 +79,7 @@ class Pack:
     nouveau_si: tuple[str, ...]
     urgent_si: str | None
     brut: dict[str, Any]
+    seuil_similarite: float | None = None  # surcharge de SEUIL_SIMILARITE pour ce pack
 
 
 def normaliser_niveau(valeur: str) -> str:
@@ -107,6 +109,15 @@ def _entier(brut: dict[str, Any], cle: str, ou: str, defaut: int) -> int:
     if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 1:
         raise PackError(f"{ou} : « {cle} » doit être un entier positif")
     return valeur
+
+
+def _seuil(brut: dict[str, Any], ou: str) -> float | None:
+    valeur = brut.get("seuil_similarite")
+    if valeur is None:
+        return None
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or not 0 <= valeur <= 1:
+        raise PackError(f"{ou} : « seuil_similarite » doit être un nombre entre 0 et 1")
+    return float(valeur)
 
 
 def _cles_connues(brut: dict[str, Any], autorisees: frozenset[str], ou: str) -> None:
@@ -224,6 +235,7 @@ def _pack(brut: Any, path: Path) -> Pack:
         nouveau_si=_liste_textes(brut, "nouveau_si", fichier),
         urgent_si=urgent_si if isinstance(urgent_si, str) else None,
         brut=brut,
+        seuil_similarite=_seuil(brut, fichier),
     )
 
 

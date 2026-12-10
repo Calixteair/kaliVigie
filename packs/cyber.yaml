@@ -3,6 +3,7 @@ nom: Cybersécurité
 version: 1
 description: Vulnérabilités, exploitations actives, incidents et avis des autorités et de la presse spécialisée, FR et EN.
 fenetre_jours: 14
+seuil_similarite: 0.85
 exige_origine: false
 sources:
   # Autorités et émetteurs primaires

@@ -42,6 +42,8 @@ Niveaux : `officiel` = autorité émettrice ; `référence` = organisme ou médi
 3. En géopolitique, renseigner `origine` selon la règle ci-dessous, et `groupe` pour tout média d'État ou public.
 4. Valider : `worker/.venv/bin/python -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' packs/<id>.yaml`. Le chargeur (`load_packs`) refuse le reste.
 
+Règle ReDoS : chaque regex d'`entites.regex` s'exécute sur du texte venu du web ; elle doit finir en moins de 100 ms sur des répétitions de plus de 20 000 caractères (`worker/tests/test_packs.py` le vérifie sur les vrais packs) : pas de quantificateurs imbriqués ni d'alternatives qui se recouvrent.
+
 Retirer une source du YAML la désactive (jamais supprimée en base).
 
 ## Libellés d'`origine` (géopolitique)

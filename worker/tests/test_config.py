@@ -73,3 +73,129 @@ def test_miniflux_et_packs() -> None:
     assert cfg.packs_dir == Path("/p")
     assert "mdp-secret" not in repr(cfg)
     assert load_config({"DATABASE_URL": "x"}).packs_dir.name == "packs"
+
+
+def test_embeddings_defauts() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert cfg.embedding_model == "intfloat/multilingual-e5-small"
+    assert cfg.embedding_cache is None  # cache par défaut de Hugging Face
+    assert cfg.seuil_similarite == 0.72
+
+
+def test_embeddings_surcharge() -> None:
+    cfg = load_config(
+        {
+            "DATABASE_URL": "x",
+            "EMBEDDING_MODEL": "autre/modele",
+            "EMBEDDING_CACHE": "/c",
+            "SEUIL_SIMILARITE": "0.9",
+        }
+    )
+    assert (cfg.embedding_model, cfg.embedding_cache, cfg.seuil_similarite) == (
+        "autre/modele",
+        Path("/c"),
+        0.9,
+    )
+    zero = {"DATABASE_URL": "x", "SEUIL_SIMILARITE": "0", "SEUIL_CANDIDAT": "0"}
+    assert load_config(zero).seuil_similarite == 0.0
+
+
+@pytest.mark.parametrize("seuil", ["abc", "-0.1", "1.5", "nan", "inf"])
+def test_seuil_invalide(seuil: str) -> None:
+    with pytest.raises(ConfigError):
+        load_config({"DATABASE_URL": "x", "SEUIL_SIMILARITE": seuil})
+
+
+def test_centrer_corpus() -> None:
+    assert load_config({"DATABASE_URL": "x"}).centrer_corpus is True
+    brut = {"DATABASE_URL": "x", "CENTRER_CORPUS": "0", "SEUIL_CANDIDAT": "0.7"}
+    assert load_config(brut).centrer_corpus is False
+    with pytest.raises(ConfigError):
+        load_config({"DATABASE_URL": "x", "CENTRER_CORPUS": "peut-être"})
+
+
+def test_llm_defauts_et_surcharge() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert (cfg.seuil_candidat, cfg.seuil_auto, cfg.llm_budget_mensuel_usd) == (0.5, 1.0, 10.0)
+    assert cfg.llm_modele_juge
+    cfg = load_config(
+        {
+            "DATABASE_URL": "x",
+            "SEUIL_CANDIDAT": "0.4",
+            "SEUIL_AUTO": "0.9",
+            "LLM_MODELE_JUGE": "a/b",
+            "LLM_BUDGET_MENSUEL_USD": "0.5",
+        }
+    )
+    assert (cfg.seuil_candidat, cfg.seuil_auto) == (0.4, 0.9)
+    assert (cfg.llm_modele_juge, cfg.llm_budget_mensuel_usd) == ("a/b", 0.5)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"SEUIL_CANDIDAT": "2"},
+        {"SEUIL_AUTO": "abc"},
+        {"LLM_BUDGET_MENSUEL_USD": "-1"},
+        {"LLM_BUDGET_MENSUEL_USD": "nan"},
+        {"LLM_BUDGET_MENSUEL_USD": "inf"},
+    ],
+)
+def test_llm_valeurs_invalides(env: dict[str, str]) -> None:
+    with pytest.raises(ConfigError):
+        load_config({"DATABASE_URL": "x", **env})
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"SEUIL_CANDIDAT": "0.8"},  # candidat > similarité (0,72 par défaut)
+        {"SEUIL_SIMILARITE": "0.4"},  # similarité < candidat (0,5 par défaut)
+        {"SEUIL_AUTO": "0.6"},  # auto < similarité
+        {"SEUIL_SIMILARITE": "0.9", "SEUIL_AUTO": "0.8"},
+    ],
+)
+def test_seuils_incoherents(env: dict[str, str]) -> None:
+    with pytest.raises(ConfigError, match="SEUIL_CANDIDAT <= SEUIL_SIMILARITE <= SEUIL_AUTO"):
+        load_config({"DATABASE_URL": "x", **env})
+
+
+def test_seuils_egaux_acceptes() -> None:
+    cfg = load_config(
+        {
+            "DATABASE_URL": "x",
+            "SEUIL_CANDIDAT": "0.8",
+            "SEUIL_SIMILARITE": "0.8",
+            "SEUIL_AUTO": "0.8",
+        }
+    )
+    assert cfg.seuil_candidat == cfg.seuil_similarite == cfg.seuil_auto == 0.8
+
+
+def test_sans_recentrage_un_seuil_candidat_bas_est_refuse() -> None:
+    with pytest.raises(ConfigError, match="CENTRER_CORPUS=0"):
+        load_config({"DATABASE_URL": "x", "CENTRER_CORPUS": "0"})  # candidat 0,5 par défaut
+    with pytest.raises(ConfigError, match="CENTRER_CORPUS=0"):
+        load_config({"DATABASE_URL": "x", "CENTRER_CORPUS": "0", "SEUIL_CANDIDAT": "0.69"})
+
+
+def test_dev_et_budget_de_l_analyse() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert (cfg.dev, cfg.analyse_budget_s) == (False, 600.0)
+    cfg = load_config({"DATABASE_URL": "x", "KALIVIGIE_DEV": "1", "ANALYSE_BUDGET_SECONDES": "90"})
+    assert (cfg.dev, cfg.analyse_budget_s) == (True, 90.0)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"ANALYSE_BUDGET_SECONDES": "0"},
+        {"ANALYSE_BUDGET_SECONDES": "-5"},
+        {"ANALYSE_BUDGET_SECONDES": "inf"},
+        {"ANALYSE_BUDGET_SECONDES": "x"},
+        {"KALIVIGIE_DEV": "oui"},
+    ],
+)
+def test_budget_analyse_et_dev_invalides(env: dict[str, str]) -> None:
+    with pytest.raises(ConfigError):
+        load_config({"DATABASE_URL": "x", **env})

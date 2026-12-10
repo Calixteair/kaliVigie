@@ -64,6 +64,29 @@ uv pip compile pyproject.toml --extra dev --generate-hashes --python-version 3.1
 (`pip-compile --generate-hashes [--extra dev]` convient aussi.) Commande CI :
 `cd worker && pip install --require-hashes -r requirements-dev.txt && pip install --no-deps -e . && ruff check . && pytest`
 
+## Embeddings (P2)
+
+Moteur : ONNX Runtime + `tokenizers` + `huggingface_hub` (pas de torch ni de sentence-transformers) sur
+`intfloat/multilingual-e5-small` (export ONNX officiel du dépôt, 384 dimensions, préfixe `passage: `).
+Tout vient de PyPI : aucun index supplémentaire, les fichiers verrouillés se regénèrent comme
+ci-dessus. Le modèle est l'export ONNX **quantifié int8** (`onnx/model_qint8_avx512_vnni.onnx`,
+118 Mo, plus `tokenizer.json`, 17 Mo) ; le dépôt entier ferait 470 Mo, il n'est pas téléchargé.
+
+Variables : `EMBEDDING_MODEL` (défaut ci-dessus), `EMBEDDING_REVISION` (commit du dépôt Hugging Face,
+défaut `REVISION_DEFAUT` dans `embeddings.py`), `EMBEDDING_CACHE` (dossier du modèle ; `/app/models`
+dans l'image, où `HF_HUB_OFFLINE=1` interdit tout téléchargement ; sans la variable, hors image, le cache
+par défaut de Hugging Face). La révision est épinglée au
+build comme à l'exécution (le mode hors ligne ne résout pas `main`) et le build vérifie le sha256 des
+deux fichiers (ARG `EMBEDDING_SHA256_MODELE` et `EMBEDDING_SHA256_TOKENIZER`) : un écart fait
+échouer le build. Changer de modèle : `docker build --build-arg EMBEDDING_MODEL=... --build-arg
+EMBEDDING_REVISION=... --build-arg EMBEDDING_SHA256_MODELE=... --build-arg EMBEDDING_SHA256_TOKENIZER=...`
+(empreintes dans la page du fichier sur Hugging Face, ou `curl -sIL` sur `/resolve/<révision>/<fichier>` :
+en-tête `x-linked-etag`) ; pour les valeurs par défaut, `embeddings.py` et le Dockerfile doivent rester
+identiques (un test le contrôle). En dev, le modèle (135 Mo) se télécharge au premier encodage. Le test
+`pytest -m modele` charge le vrai modèle (sauté par défaut).
+
+Mémoire et taille de lot : voir « Performance » dans `docs/p2-reglage.md`.
+
 ## Image
 
 `docker build -f worker/Dockerfile .` depuis la racine du dépôt (embarque `db/migrations/` et

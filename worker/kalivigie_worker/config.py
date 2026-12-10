@@ -2,12 +2,24 @@
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
+DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
+DEFAULT_SEUIL = 0.72  # cosinus recentré sur le corpus, voir docs/p2-reglage.md
+DEFAULT_SEUIL_CANDIDAT = 0.5  # sous ce cosinus, un sujet n'est pas soumis au juge LLM
+DEFAULT_SEUIL_AUTO = 1.0  # au-dessus, rattachement sans juge ; 1.0 = raccourci désactivé
+DEFAULT_MODELE_JUGE = "mistralai/mistral-small-2603"
+DEFAULT_BUDGET_MENSUEL_USD = 10.0
+DEFAULT_ANALYSE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'analyse
+# Cosinus bruts des e5 : 0,80 à 0,87 entre textes sans rapport. Sans recentrage, un seuil
+# candidat plus bas enverrait presque tout au juge LLM (coût, latence).
+MIN_CANDIDAT_BRUT = 0.7
 LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 # Racine du dépôt (ou /app dans l'image) : worker/kalivigie_worker/config.py -> parents[2]
 _ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +47,17 @@ class Config:
     smtp_user: str | None = None
     smtp_password: str | None = None
     mail_from: str | None = None
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    embedding_cache: Path | None = None  # None : cache par défaut de Hugging Face
+    seuil_similarite: float = DEFAULT_SEUIL
+    centrer_corpus: bool = True
+    seuil_candidat: float = DEFAULT_SEUIL_CANDIDAT
+    seuil_auto: float = DEFAULT_SEUIL_AUTO
+    juge_entites: bool = True
+    llm_modele_juge: str = DEFAULT_MODELE_JUGE
+    llm_budget_mensuel_usd: float = DEFAULT_BUDGET_MENSUEL_USD
+    analyse_budget_s: float = DEFAULT_ANALYSE_BUDGET_S
+    dev: bool = False  # KALIVIGIE_DEV=1 : autorise les commandes destructives (--reinitialiser)
 
     def __repr__(self) -> str:
         return f"Config(database_url={mask_url(self.database_url)!r}, log_level={self.log_level!r})"
@@ -88,6 +111,46 @@ def _log_level(env: Mapping[str, str]) -> str:
     return level
 
 
+def _seuil(
+    env: Mapping[str, str], key: str = "SEUIL_SIMILARITE", defaut: float = DEFAULT_SEUIL
+) -> float:
+    raw = _opt(env, key)
+    if raw is None:
+        return defaut
+    try:
+        seuil = float(raw)
+    except ValueError:
+        seuil = float("nan")
+    if not 0.0 <= seuil <= 1.0:  # faux aussi pour NaN
+        raise ConfigError(f"{key} doit être un nombre entre 0 et 1")
+    return seuil
+
+
+def _nombre(env: Mapping[str, str], key: str, defaut: float, *, strict: bool) -> float:
+    """Nombre fini : positif ou nul, ou strictement positif si `strict`."""
+    raw = _opt(env, key)
+    if raw is None:
+        return defaut
+    try:
+        valeur = float(raw)
+    except ValueError:
+        valeur = float("nan")
+    if not math.isfinite(valeur) or valeur < 0 or (strict and valeur == 0):
+        raise ConfigError(
+            f"{key} doit être un nombre {'strictement positif' if strict else 'positif ou nul'}"
+        )
+    return valeur
+
+
+def _booleen(env: Mapping[str, str], key: str, defaut: bool) -> bool:
+    raw = _opt(env, key)
+    if raw is None:
+        return defaut
+    if raw.lower() not in {"0", "1", "true", "false"}:
+        raise ConfigError(f"{key} doit valoir 0, 1, true ou false")
+    return raw.lower() in {"1", "true"}
+
+
 def _migrations_dir(env: Mapping[str, str]) -> Path:
     raw = _opt(env, "MIGRATIONS_DIR")
     return Path(raw) if raw else _ROOT / "db" / "migrations"
@@ -98,27 +161,81 @@ def _packs_dir(env: Mapping[str, str]) -> Path:
     return Path(raw) if raw else _ROOT / "packs"
 
 
+def _analyse(env: Mapping[str, str]) -> dict[str, Any]:
+    """Réglages de l'analyse ; les seuils doivent vérifier candidat <= similarité <= auto."""
+    centrer = _booleen(env, "CENTRER_CORPUS", True)
+    similarite = _seuil(env)
+    candidat = _seuil(env, "SEUIL_CANDIDAT", DEFAULT_SEUIL_CANDIDAT)
+    auto = _seuil(env, "SEUIL_AUTO", DEFAULT_SEUIL_AUTO)
+    if not candidat <= similarite <= auto:
+        raise ConfigError(
+            "il faut SEUIL_CANDIDAT <= SEUIL_SIMILARITE <= SEUIL_AUTO "
+            f"({candidat:g}, {similarite:g}, {auto:g})"
+        )
+    if not centrer and candidat < MIN_CANDIDAT_BRUT:
+        raise ConfigError(
+            f"CENTRER_CORPUS=0 exige SEUIL_CANDIDAT >= {MIN_CANDIDAT_BRUT:g} (cosinus bruts "
+            f"tassés vers le haut : {candidat:g} enverrait presque tout au juge)"
+        )
+    return {
+        "centrer_corpus": centrer,
+        "seuil_similarite": similarite,
+        "seuil_candidat": candidat,
+        "seuil_auto": auto,
+        "juge_entites": _booleen(env, "JUGE_ENTITES", True),
+        "analyse_budget_s": _nombre(
+            env, "ANALYSE_BUDGET_SECONDES", DEFAULT_ANALYSE_BUDGET_S, strict=True
+        ),
+    }
+
+
+def _llm(env: Mapping[str, str]) -> dict[str, Any]:
+    budget = _nombre(env, "LLM_BUDGET_MENSUEL_USD", DEFAULT_BUDGET_MENSUEL_USD, strict=False)
+    return {
+        "openrouter_api_key": _opt(env, "OPENROUTER_API_KEY"),
+        "llm_modele_juge": _opt(env, "LLM_MODELE_JUGE") or DEFAULT_MODELE_JUGE,
+        "llm_budget_mensuel_usd": budget,
+    }
+
+
+def _notifications(env: Mapping[str, str]) -> dict[str, Any]:
+    return {
+        "ntfy_url": _opt(env, "NTFY_URL"),
+        "ntfy_topic": _opt(env, "NTFY_TOPIC"),
+        "smtp_host": _opt(env, "SMTP_HOST"),
+        "smtp_port": _parse_port(_opt(env, "SMTP_PORT")),
+        "smtp_user": _opt(env, "SMTP_USER"),
+        "smtp_password": _opt(env, "SMTP_PASSWORD"),
+        "mail_from": _opt(env, "MAIL_FROM"),
+    }
+
+
+def _miniflux(env: Mapping[str, str]) -> dict[str, Any]:
+    return {
+        "miniflux_url": _opt(env, "MINIFLUX_URL"),
+        "miniflux_api_key": _opt(env, "MINIFLUX_API_KEY"),
+        "miniflux_username": _opt(env, "MINIFLUX_USERNAME"),
+        "miniflux_password": _opt(env, "MINIFLUX_PASSWORD"),
+    }
+
+
 def load_config(env: Mapping[str, str] | None = None) -> Config:
     """Construit la configuration ; seule DATABASE_URL est obligatoire."""
     env = os.environ if env is None else env
     database_url = _opt(env, "DATABASE_URL")
     if database_url is None:
         raise ConfigError("DATABASE_URL est obligatoire")
+    cache = _opt(env, "EMBEDDING_CACHE")
     return Config(
         database_url=database_url,
         migrations_dir=_migrations_dir(env),
         log_level=_log_level(env),
-        miniflux_url=_opt(env, "MINIFLUX_URL"),
-        miniflux_api_key=_opt(env, "MINIFLUX_API_KEY"),
-        miniflux_username=_opt(env, "MINIFLUX_USERNAME"),
-        miniflux_password=_opt(env, "MINIFLUX_PASSWORD"),
         packs_dir=_packs_dir(env),
-        openrouter_api_key=_opt(env, "OPENROUTER_API_KEY"),
-        ntfy_url=_opt(env, "NTFY_URL"),
-        ntfy_topic=_opt(env, "NTFY_TOPIC"),
-        smtp_host=_opt(env, "SMTP_HOST"),
-        smtp_port=_parse_port(_opt(env, "SMTP_PORT")),
-        smtp_user=_opt(env, "SMTP_USER"),
-        smtp_password=_opt(env, "SMTP_PASSWORD"),
-        mail_from=_opt(env, "MAIL_FROM"),
+        embedding_model=_opt(env, "EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODEL,
+        embedding_cache=Path(cache) if cache else None,
+        dev=_booleen(env, "KALIVIGIE_DEV", False),
+        **_miniflux(env),
+        **_notifications(env),
+        **_llm(env),
+        **_analyse(env),
     )

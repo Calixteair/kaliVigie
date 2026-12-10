@@ -1,12 +1,14 @@
-"""CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | run."""
+"""CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | analyse | run."""
 
 from __future__ import annotations
 
 import argparse
 import logging
 import sys
-from collections.abc import Iterator, Sequence
+import time
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from pathlib import Path
 
 import psycopg
 
@@ -14,10 +16,23 @@ from . import migrations
 from .config import Config, ConfigError, load_config, mask_url
 from .connectors.runner import run_connectors
 from .db import connect
+from .embeddings import Embedder
+from .entites import Extracteur
 from .ingest import ingest_miniflux
+from .juge import ArticleJuge, CandidatJuge, juger
+from .llm import LlmClient
 from .miniflux import MinifluxClient, MinifluxError
 from .packs import PackError, load_packs
 from .scheduler import Scheduler, install_signal_handlers
+from .sujets import (
+    Arbitrage,
+    RegroupementReport,
+    ReinitialisationRefusee,
+    mettre_en_sommeil,
+    regrouper,
+    reinitialiser,
+    verrou_analyse,
+)
 from .sync import sync_packs
 
 log = logging.getLogger("kalivigie_worker")
@@ -25,6 +40,12 @@ HEARTBEAT_INTERVAL = 60.0
 SYNC_INTERVAL = 3600.0
 INGEST_INTERVAL = 900.0
 CONNECTORS_INTERVAL = 3600.0
+ANALYSE_INTERVAL = 300.0
+SOMMEIL_INTERVAL = 3600.0
+LOT_ANALYSE = 200
+PLAFOND_ANALYSE = 2000  # articles par passage planifié
+
+_embedders: dict[tuple[str, Path], Embedder] = {}
 
 
 def cmd_migrate(config: Config) -> int:
@@ -87,6 +108,134 @@ def cmd_connectors(config: Config) -> int:
     return 1 if report.erreurs else 0
 
 
+def get_embedder(config: Config) -> Embedder:
+    """Embedder partagé du processus ; le modèle ne se charge qu'au premier encodage."""
+    cle = (config.embedding_model, config.embedding_cache)
+    if cle not in _embedders:
+        _embedders[cle] = Embedder(config.embedding_model, config.embedding_cache)
+    return _embedders[cle]
+
+
+@contextmanager
+def creer_arbitrage(config: Config, journal: psycopg.Connection) -> Iterator[Arbitrage]:
+    """Juge LLM du regroupement ; sans clé OpenRouter, pas de juge (repli sur le seuil local).
+
+    `journal` : connexion en autocommit pour `llm_calls`, hors des transactions d'analyse.
+    Le client HTTP est fermé à la sortie.
+    """
+    with LlmClient(journal, config.openrouter_api_key, config.llm_budget_mensuel_usd) as client:
+
+        def juge(article: ArticleJuge, candidats: list[CandidatJuge]) -> int | None:
+            return juger(client, article, candidats, config.llm_modele_juge)
+
+        yield Arbitrage(
+            juge if client.actif else None,
+            config.seuil_candidat,
+            config.seuil_auto,
+            config.juge_entites,
+            lambda: client.ferme,
+        )
+
+
+def _avec_budget(arret: Callable[[], bool], secondes: float) -> Callable[[], bool]:
+    """Arrêt demandé, ou budget de temps du passage épuisé."""
+    fin = time.monotonic() + secondes
+    return lambda: arret() or time.monotonic() >= fin
+
+
+def _cumuler(total: RegroupementReport, lot: RegroupementReport) -> None:
+    for champ in vars(total):
+        setattr(total, champ, getattr(total, champ) + getattr(lot, champ))
+
+
+def _boucle_analyse(
+    config: Config,
+    conn: psycopg.Connection,
+    journal: psycopg.Connection,
+    limite: int,
+    arret: Callable[[], bool],
+) -> RegroupementReport:
+    packs = load_packs(config.packs_dir)
+    a_arreter = _avec_budget(arret, config.analyse_budget_s)
+    total = RegroupementReport()
+    extracteur = Extracteur(packs)
+    with creer_arbitrage(config, journal) as arbitrage:
+        while (restant := limite - total.analyses - total.erreurs) > 0 and not a_arreter():
+            lot = regrouper(
+                conn,
+                get_embedder(config),
+                extracteur,
+                packs,
+                config.seuil_similarite,
+                min(LOT_ANALYSE, restant),
+                centrer=config.centrer_corpus,
+                arbitrage=arbitrage,
+                modele=config.embedding_model,
+                arret=a_arreter,
+            )
+            _cumuler(total, lot)
+            if lot.analyses + lot.erreurs == 0:  # rien à analyser, ou tout pris ailleurs
+                break
+    return total
+
+
+def analyser(
+    config: Config, limite: int, arret: Callable[[], bool] = lambda: False
+) -> RegroupementReport:
+    """Lots de 200 jusqu'à épuisement, `limite` articles, arrêt demandé ou budget de temps.
+
+    Un seul passage à la fois : sans le verrou consultatif, le passage est ignoré. Les échecs
+    comptent dans la limite mais pas dans l'arrêt : un article empoisonné finit en `erreur`
+    après quelques passages et ne bloque plus la file.
+    """
+    with (
+        connect(config.database_url) as conn,
+        connect(config.database_url) as journal,
+        verrou_analyse(conn) as obtenu,
+    ):
+        if not obtenu:
+            log.info("analyse déjà en cours dans un autre processus, passage ignoré")
+            return RegroupementReport()
+        return _boucle_analyse(config, conn, journal, limite, arret)
+
+
+def cmd_analyse(config: Config, limite: int | None = None) -> int:
+    """Embeddings, entités et regroupement des articles en attente."""
+    report = analyser(config, limite or sys.maxsize)
+    print(report)
+    return 1 if report.erreurs else 0
+
+
+def cmd_reinitialiser(config: Config) -> int:
+    """Dev seulement : vide les sujets, garde embeddings et entités, remet tout à analyser.
+
+    Exige KALIVIGIE_DEV=1 (absent de la prod), des tables votes, feedback et notifications
+    vides, et aucune analyse en cours.
+    """
+    if not config.dev:
+        log.error("--reinitialiser est réservé au développement : définir KALIVIGIE_DEV=1")
+        return 1
+    try:
+        with connect(config.database_url) as conn:
+            nb = reinitialiser(conn)
+    except ReinitialisationRefusee as exc:
+        log.error("%s", exc)
+        return 1
+    log.info("regroupement réinitialisé : %d article(s) à ré-analyser", nb)
+    return 0
+
+
+def cmd_sommeil(config: Config) -> int:
+    packs = load_packs(config.packs_dir)
+    with connect(config.database_url) as conn:
+        mettre_en_sommeil(conn, packs)
+    return 0
+
+
+def _analyse_task(config: Config, arret: Callable[[], bool]) -> None:
+    analyser(config, PLAFOND_ANALYSE, arret)
+
+
 def _sync_task(config: Config) -> None:
     cmd_sync(config)
 
@@ -115,6 +264,10 @@ def cmd_run(config: Config) -> int:
     # Après sync_packs (même tour au démarrage) : les sources connecteur existent alors en base
     scheduler.register("connectors", CONNECTORS_INTERVAL, lambda: _connectors_task(config))
     scheduler.register("ingest_miniflux", INGEST_INTERVAL, lambda: _ingest_task(config))
+    scheduler.register(
+        "analyse", ANALYSE_INTERVAL, lambda: _analyse_task(config, lambda: scheduler.stopped)
+    )
+    scheduler.register("sommeil", SOMMEIL_INTERVAL, lambda: cmd_sommeil(config))
     scheduler.register("heartbeat", HEARTBEAT_INTERVAL, lambda: log.info("heartbeat"))
     log.info("worker démarré (base : %s)", mask_url(config.database_url))
     scheduler.run()
@@ -127,20 +280,42 @@ COMMANDS = {
     "sync": cmd_sync,
     "ingest": cmd_ingest,
     "connectors": cmd_connectors,
+    "analyse": cmd_analyse,
     "run": cmd_run,
 }
+
+
+def _valider_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.limite is not None and (args.command != "analyse" or args.limite < 1):
+        parser.error("--limite est un entier positif réservé à la commande analyse")
+    if (args.reinitialiser or args.oui) and args.command != "analyse":
+        parser.error("--reinitialiser et --oui sont réservés à la commande analyse")
+    if args.reinitialiser and not args.oui:
+        parser.error("--reinitialiser efface les sujets : confirmer avec --oui")
+    if args.oui and not args.reinitialiser:
+        parser.error("--oui ne s'utilise qu'avec --reinitialiser")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kalivigie_worker")
     parser.add_argument("command", choices=sorted(COMMANDS))
+    parser.add_argument("--limite", type=int, help="analyse : nombre maximal d'articles")
+    parser.add_argument(
+        "--reinitialiser", action="store_true", help="analyse : vide les sujets (dev seulement)"
+    )
+    parser.add_argument("--oui", action="store_true", help="confirme --reinitialiser")
     args = parser.parse_args(argv)
+    _valider_options(parser, args)
     logging.basicConfig(
         level="INFO", format="%(asctime)s %(levelname)s %(name)s %(message)s", stream=sys.stderr
     )
     try:
         config = load_config()
         logging.getLogger().setLevel(config.log_level)
+        if args.reinitialiser:
+            return cmd_reinitialiser(config)
+        if args.command == "analyse":
+            return cmd_analyse(config, args.limite)
         return COMMANDS[args.command](config)
     except ConfigError as exc:
         log.error("configuration : %s", exc)

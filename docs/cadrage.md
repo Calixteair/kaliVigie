@@ -91,7 +91,7 @@ Géopolitique : champ `origine` par source (officiel RU, officiel UA, agence, OS
 
 ## 7. Budget et garde-fous
 
-- Plafond OpenRouter : 10 €/mois ; au-delà de 80 %, résumés limités au niveau « Majeur ».
+- Plafond OpenRouter : 10 $/mois (OpenRouter facture en dollars, `LLM_BUDGET_MENSUEL_USD`) ; au-delà de 80 %, résumés limités au niveau « Majeur ».
 - Limites conteneurs : worker 1 cœur / 1,5 Go, Postgres 1 Go (à ajuster).
 - Conservation : texte complet 90 jours, sujets et résumés indéfiniment.
 
