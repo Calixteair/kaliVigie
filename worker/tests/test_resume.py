@@ -49,8 +49,10 @@ def phrase(aid: int = 1, citation: str = C1) -> dict[str, Any]:
     return {"phrase": "Une faille grave touche Windows.", "article_id": aid, "citation": citation}
 
 
-def reponse(*phrases: dict[str, Any], titre: str = "Faille Windows") -> str:
-    return json.dumps({"titre": titre, "phrases": list(phrases)})
+def reponse(
+    *phrases: dict[str, Any], titre: str = "Faille Windows", contradiction: Any = False
+) -> str:
+    return json.dumps({"titre": titre, "phrases": list(phrases), "contradiction": contradiction})
 
 
 BONNE = reponse(phrase(), phrase(2, C2), phrase(1, C1B))
@@ -233,12 +235,27 @@ def test_premier_appel_en_erreur_est_propage() -> None:
         reponse(phrase(), phrase(), phrase(), titre="<<< >>>"),  # rien après nettoyage
         json.dumps({"titre": "t", "phrases": [{"phrase": "x"}] * 3}),
         json.dumps({"titre": "t"}),
+        reponse(phrase(), phrase(2, C2), phrase(1, C1B), contradiction="false"),  # pas un booléen
+        reponse(phrase(), phrase(2, C2), phrase(1, C1B), contradiction=0),
+        reponse(phrase(), phrase(2, C2), phrase(1, C1B), contradiction=None),
+        json.dumps({"titre": "t", "phrases": [phrase()] * 3}),  # champ absent
         "[]",
     ],
 )
 def test_validation_rejette(brut: str) -> None:
     with pytest.raises(ValueError):
         lancer(FauxClient(brut))
+
+
+def test_contradiction_signalee_par_le_modele() -> None:
+    brut = reponse(phrase(), phrase(2, C2), phrase(1, C1B), contradiction=True)
+    assert lancer(FauxClient(brut)).contradiction is True
+    assert lancer(FauxClient(BONNE)).contradiction is False
+
+
+def test_contradiction_de_l_essai_retenu() -> None:
+    premier = reponse(phrase(), phrase(2, INTROUVABLE), phrase(1, C1B), contradiction=True)
+    assert lancer(FauxClient(premier, BONNE)).contradiction is False
 
 
 def test_titre_long_tronque() -> None:

@@ -1,11 +1,12 @@
-"""CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | analyse | run."""
+"""CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | analyse | ...
+
+Suite : intelligence | run."""
 
 from __future__ import annotations
 
 import argparse
 import logging
 import sys
-import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,6 +20,7 @@ from .db import connect
 from .embeddings import Embedder
 from .entites import Extracteur
 from .ingest import ingest_miniflux
+from .intelligence import RapportIntelligence, avec_budget, passer
 from .juge import ArticleJuge, CandidatJuge, juger
 from .llm import LlmClient
 from .miniflux import MinifluxClient, MinifluxError
@@ -28,6 +30,7 @@ from .sujets import (
     Arbitrage,
     RegroupementReport,
     ReinitialisationRefusee,
+    cumuler,
     mettre_en_sommeil,
     regrouper,
     reinitialiser,
@@ -41,6 +44,7 @@ SYNC_INTERVAL = 3600.0
 INGEST_INTERVAL = 900.0
 CONNECTORS_INTERVAL = 3600.0
 ANALYSE_INTERVAL = 300.0
+INTELLIGENCE_INTERVAL = 600.0
 SOMMEIL_INTERVAL = 3600.0
 LOT_ANALYSE = 200
 PLAFOND_ANALYSE = 2000  # articles par passage planifié
@@ -137,17 +141,6 @@ def creer_arbitrage(config: Config, journal: psycopg.Connection) -> Iterator[Arb
         )
 
 
-def _avec_budget(arret: Callable[[], bool], secondes: float) -> Callable[[], bool]:
-    """Arrêt demandé, ou budget de temps du passage épuisé."""
-    fin = time.monotonic() + secondes
-    return lambda: arret() or time.monotonic() >= fin
-
-
-def _cumuler(total: RegroupementReport, lot: RegroupementReport) -> None:
-    for champ in vars(total):
-        setattr(total, champ, getattr(total, champ) + getattr(lot, champ))
-
-
 def _boucle_analyse(
     config: Config,
     conn: psycopg.Connection,
@@ -156,7 +149,7 @@ def _boucle_analyse(
     arret: Callable[[], bool],
 ) -> RegroupementReport:
     packs = load_packs(config.packs_dir)
-    a_arreter = _avec_budget(arret, config.analyse_budget_s)
+    a_arreter = avec_budget(arret, config.analyse_budget_s)
     total = RegroupementReport()
     extracteur = Extracteur(packs)
     with creer_arbitrage(config, journal) as arbitrage:
@@ -173,7 +166,7 @@ def _boucle_analyse(
                 modele=config.embedding_model,
                 arret=a_arreter,
             )
-            _cumuler(total, lot)
+            cumuler(total, lot)
             if lot.analyses + lot.erreurs == 0:  # rien à analyser, ou tout pris ailleurs
                 break
     return total
@@ -206,6 +199,21 @@ def cmd_analyse(config: Config, limite: int | None = None) -> int:
     return 1 if report.erreurs else 0
 
 
+def intelligence(
+    config: Config, arret: Callable[[], bool] = lambda: False, limite: int = sys.maxsize
+) -> RapportIntelligence:
+    """Un passage d'intelligence : évolution, fiabilité, synthèse, relecture."""
+    packs = load_packs(config.packs_dir)
+    with connect(config.database_url) as conn:
+        return passer(conn, config, packs, arret, limite=limite)
+
+
+def cmd_intelligence(config: Config, limite: int | None = None) -> int:
+    rapport = intelligence(config, limite=limite or sys.maxsize)
+    print(rapport)
+    return 1 if rapport.erreurs else 0
+
+
 def cmd_reinitialiser(config: Config) -> int:
     """Dev seulement : vide les sujets, garde embeddings et entités, remet tout à analyser.
 
@@ -234,6 +242,10 @@ def cmd_sommeil(config: Config) -> int:
 
 def _analyse_task(config: Config, arret: Callable[[], bool]) -> None:
     analyser(config, PLAFOND_ANALYSE, arret)
+
+
+def _intelligence_task(config: Config, arret: Callable[[], bool]) -> None:
+    intelligence(config, arret)
 
 
 def _sync_task(config: Config) -> None:
@@ -267,6 +279,11 @@ def cmd_run(config: Config) -> int:
     scheduler.register(
         "analyse", ANALYSE_INTERVAL, lambda: _analyse_task(config, lambda: scheduler.stopped)
     )
+    scheduler.register(
+        "intelligence",
+        INTELLIGENCE_INTERVAL,
+        lambda: _intelligence_task(config, lambda: scheduler.stopped),
+    )
     scheduler.register("sommeil", SOMMEIL_INTERVAL, lambda: cmd_sommeil(config))
     scheduler.register("heartbeat", HEARTBEAT_INTERVAL, lambda: log.info("heartbeat"))
     log.info("worker démarré (base : %s)", mask_url(config.database_url))
@@ -281,13 +298,16 @@ COMMANDS = {
     "ingest": cmd_ingest,
     "connectors": cmd_connectors,
     "analyse": cmd_analyse,
+    "intelligence": cmd_intelligence,
     "run": cmd_run,
 }
 
 
 def _valider_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    if args.limite is not None and (args.command != "analyse" or args.limite < 1):
-        parser.error("--limite est un entier positif réservé à la commande analyse")
+    if args.limite is not None and (
+        args.command not in {"analyse", "intelligence"} or args.limite < 1
+    ):
+        parser.error("--limite est un entier positif réservé aux commandes analyse et intelligence")
     if (args.reinitialiser or args.oui) and args.command != "analyse":
         parser.error("--reinitialiser et --oui sont réservés à la commande analyse")
     if args.reinitialiser and not args.oui:
@@ -299,7 +319,13 @@ def _valider_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kalivigie_worker")
     parser.add_argument("command", choices=sorted(COMMANDS))
-    parser.add_argument("--limite", type=int, help="analyse : nombre maximal d'articles")
+    parser.add_argument(
+        "--limite",
+        type=int,
+        help="analyse : articles analysés au plus ; intelligence : par étape, au plus N éléments "
+        "menés à terme (articles triés, sujets évalués, résumés écrits ou vides, relectures "
+        "faites ou écartées), les échecs ne comptant pas",
+    )
     parser.add_argument(
         "--reinitialiser", action="store_true", help="analyse : vide les sujets (dev seulement)"
     )
@@ -316,6 +342,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_reinitialiser(config)
         if args.command == "analyse":
             return cmd_analyse(config, args.limite)
+        if args.command == "intelligence":
+            return cmd_intelligence(config, args.limite)
         return COMMANDS[args.command](config)
     except ConfigError as exc:
         log.error("configuration : %s", exc)

@@ -15,6 +15,8 @@ from kalivigie_worker.juge import ArticleJuge, CandidatJuge
 from kalivigie_worker.llm import BudgetDepasse, LlmError
 from kalivigie_worker.packs import Pack
 from kalivigie_worker.sujets import (
+    LOCK_ANALYSE,
+    LOCK_INTELLIGENCE,
     MAX_FORTS,
     Arbitrage,
     ReinitialisationRefusee,
@@ -22,6 +24,7 @@ from kalivigie_worker.sujets import (
     moyenne_glissante,
     regrouper,
     reinitialiser,
+    verrou,
     verrou_analyse,
 )
 
@@ -748,6 +751,23 @@ def test_reinitialiser_refuse_pendant_une_analyse(db: psycopg.Connection) -> Non
     finally:
         autre.close()
     assert len(sujets(db)) == 1
+
+
+def test_reinitialiser_refuse_pendant_un_passage_d_intelligence(db: psycopg.Connection) -> None:
+    article(db, "t1")
+    passer(db, {"t1": vec(0)})
+    autre = connect(os.environ["DATABASE_URL"])
+    try:
+        with (
+            verrou(autre, LOCK_INTELLIGENCE),
+            pytest.raises(ReinitialisationRefusee, match="intelligence"),
+        ):
+            reinitialiser(db)
+    finally:
+        autre.close()
+    assert len(sujets(db)) == 1
+    with verrou(db, LOCK_ANALYSE) as obtenu:  # les deux verrous ont été relâchés
+        assert obtenu
 
 
 def test_reinitialiser_remet_les_articles_en_erreur_a_zero(db: psycopg.Connection) -> None:

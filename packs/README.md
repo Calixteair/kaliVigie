@@ -63,6 +63,16 @@ Une seule règle pour toutes les sources, `<catégorie> <pays>` (code ISO à deu
 
 `groupe` nomme le propriétaire commun (France Médias Monde pour France 24 et RFI) : il sert à ne pas compter deux sources d'un même groupe comme des confirmations indépendantes. À renseigner pour chaque média d'État ou public.
 
+## Indépendance des sources
+
+Deux sources comptent pour une seule confirmation quand elles ont la même clé : leur `groupe` s'il est renseigné, sinon l'hôte de leur URL (sans `www.`). Pour les hôtes d'agrégation (`feeds.feedburner.com`, `raw.githubusercontent.com`, `*.substack.com`, `news.google.com`), la clé est l'hôte suivi du premier segment du chemin (`feeds.feedburner.com/thehackersnews`) : les flux d'éditeurs différents ne se confondent pas. La liste est la constante `HOTES_AGREGATION` de `worker/kalivigie_worker/fiabilite.py`.
+
+Renseigner `groupe` dès que deux sources ont le même propriétaire ou la même autorité, même sur des hôtes différents : sources passées par FeedBurner (BleepingComputer, The Hacker News), administration commune (Maison-Blanche et Département de la Défense US : « Gouvernement US » ; FCDO et MoD : « Gouvernement UK »), même éditeur (Anthropic, Google, Euractiv, Commission européenne).
+
+## Géopolitique : une seule partie
+
+Dans un pack avec `exige_origine: true`, une source primaire officielle d'un camp ne suffit pas pour la fiabilité `verte`. Il faut en plus une source de niveau `référence`, une source de l'ONU ou une source d'un autre camp. Sinon le sujet reste `orange` (« affirmé par une partie, non confirmé de façon indépendante »). Un libellé d'`origine` hors du vocabulaire ci-dessus est signalé en avertissement dans les journaux du worker.
+
 Sanctions de l'UE : au 2026-12-07, l'absence de sanctions visant les médias d'État du pack n'a pas été vérifiée sur une source ; ne pas l'affirmer et la revérifier (EU Sanctions Map) à chaque ajout.
 
 ## Tester un flux

@@ -33,24 +33,28 @@ sources:
     primaire: true
     origine: officiel US
     langue: en
+    groupe: Gouvernement US
   - nom: Département de la Défense US
     url: https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=10
     niveau: officiel
     primaire: true
     origine: officiel US
     langue: en
+    groupe: Gouvernement US
   - nom: Foreign, Commonwealth and Development Office (UK)
     url: https://www.gov.uk/government/organisations/foreign-commonwealth-development-office.atom
     niveau: officiel
     primaire: true
     origine: officiel UK
     langue: en
+    groupe: Gouvernement UK
   - nom: Ministry of Defence (UK)
     url: https://www.gov.uk/government/organisations/ministry-of-defence.atom
     niveau: officiel
     primaire: true
     origine: officiel UK
     langue: en
+    groupe: Gouvernement UK
   - nom: ONU Info (français)
     url: https://news.un.org/feed/subscribe/fr/news/all/rss.xml
     niveau: officiel

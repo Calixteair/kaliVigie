@@ -13,10 +13,12 @@ sources:
     url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml
     niveau: communauté
     langue: en
+    groupe: Anthropic
   - nom: Anthropic, recherche
     url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_research.xml
     niveau: communauté
     langue: en
+    groupe: Anthropic
   - nom: OpenAI
     url: https://openai.com/news/rss.xml
     niveau: officiel
@@ -27,6 +29,7 @@ sources:
     niveau: officiel
     primaire: true
     langue: en
+    groupe: Google
   # Hugging Face (blog) retiré le 2026-12-07 : flux sans aucun texte (titre et lien seulement), 928 entrées au premier
   # passage (829 sans contenu), surtout des sorties de modèles et billets communautaires, peu liés à la sécurité de l'IA.
   # Sécurité, évaluation et alignement

@@ -21,7 +21,15 @@ DEFAULT_MODELE_FIDELITE = "anthropic/claude-sonnet-5.5"
 # Figés par le banc d'essai de P3 (docs/p3-banc.md).
 DEFAULT_MODELE_RESUME = "anthropic/claude-haiku-5.5"
 DEFAULT_MODELE_TRI = "anthropic/claude-haiku-5.5"
+# Relecture anti-biais : une autre famille que le résumeur (Anthropic), pas un modèle chinois.
+# « mini » d'OpenAI : 0,75 / 4,5 USD le million de jetons (OpenRouter, 2026-12-11).
+DEFAULT_MODELE_RELECTURE = "openai/gpt-5.4-mini"
 DEFAULT_BUDGET_MENSUEL_USD = 10.0
+DEFAULT_SEUIL_IMPORTANT = 0.4  # importance minimale d'un sujet « important » (docs/p4-contrat.md)
+DEFAULT_SEUIL_MAJEUR = 0.7
+NIVEAUX_VEILLE = ("tout", "important", "majeur")
+DEFAULT_NIVEAU = "important"  # niveau retenu s'il n'y a aucun utilisateur
+DEFAULT_INTELLIGENCE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'intelligence
 DEFAULT_ANALYSE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'analyse
 # Cosinus bruts des e5 : 0,80 à 0,87 entre textes sans rapport. Sans recentrage, un seuil
 # candidat plus bas enverrait presque tout au juge LLM (coût, latence).
@@ -64,12 +72,17 @@ class Config:
     llm_modele_resume: str = DEFAULT_MODELE_RESUME
     llm_modele_fidelite: str = DEFAULT_MODELE_FIDELITE
     llm_modele_tri: str = DEFAULT_MODELE_TRI
+    llm_modele_relecture: str = DEFAULT_MODELE_RELECTURE
     # Raisonnement par tâche : None = auto (coupé, repli si le modèle le refuse), True, False.
     llm_raisonnement_resume: bool | None = None
     llm_raisonnement_tri: bool | None = None
     llm_raisonnement_juge: bool | None = None
     llm_budget_mensuel_usd: float = DEFAULT_BUDGET_MENSUEL_USD
     analyse_budget_s: float = DEFAULT_ANALYSE_BUDGET_S
+    seuil_important: float = DEFAULT_SEUIL_IMPORTANT
+    seuil_majeur: float = DEFAULT_SEUIL_MAJEUR
+    niveau_par_defaut: str = DEFAULT_NIVEAU
+    intelligence_budget_s: float = DEFAULT_INTELLIGENCE_BUDGET_S
     dev: bool = False  # KALIVIGIE_DEV=1 : autorise les commandes destructives (--reinitialiser)
 
     def __repr__(self) -> str:
@@ -211,18 +224,54 @@ def _analyse(env: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _famille(modele: str) -> str:
+    """Famille d'un modèle OpenRouter : le préfixe avant « / »."""
+    return modele.split("/", 1)[0].strip().lower()
+
+
 def _llm(env: Mapping[str, str]) -> dict[str, Any]:
     budget = _nombre(env, "LLM_BUDGET_MENSUEL_USD", DEFAULT_BUDGET_MENSUEL_USD, strict=False)
+    resume = _opt(env, "LLM_MODELE_RESUME") or DEFAULT_MODELE_RESUME
+    relecture = _opt(env, "LLM_MODELE_RELECTURE") or DEFAULT_MODELE_RELECTURE
+    if _famille(relecture) == _famille(resume):
+        raise ConfigError(
+            "LLM_MODELE_RELECTURE doit être d'une autre famille que LLM_MODELE_RESUME "
+            f"(« {_famille(resume)}/ » des deux côtés)"
+        )
     return {
         "openrouter_api_key": _opt(env, "OPENROUTER_API_KEY"),
         "llm_modele_juge": _opt(env, "LLM_MODELE_JUGE") or DEFAULT_MODELE_JUGE,
-        "llm_modele_resume": _opt(env, "LLM_MODELE_RESUME") or DEFAULT_MODELE_RESUME,
+        "llm_modele_resume": resume,
         "llm_modele_fidelite": _opt(env, "LLM_MODELE_FIDELITE") or DEFAULT_MODELE_FIDELITE,
         "llm_modele_tri": _opt(env, "LLM_MODELE_TRI") or DEFAULT_MODELE_TRI,
+        "llm_modele_relecture": relecture,
         "llm_raisonnement_resume": _raisonnement(env, "LLM_RAISONNEMENT_RESUME"),
         "llm_raisonnement_tri": _raisonnement(env, "LLM_RAISONNEMENT_TRI"),
         "llm_raisonnement_juge": _raisonnement(env, "LLM_RAISONNEMENT_JUGE"),
         "llm_budget_mensuel_usd": budget,
+    }
+
+
+def _niveau(env: Mapping[str, str]) -> str:
+    niveau = (_opt(env, "NIVEAU_PAR_DEFAUT") or DEFAULT_NIVEAU).lower()
+    if niveau not in NIVEAUX_VEILLE:
+        raise ConfigError(f"NIVEAU_PAR_DEFAUT doit valoir {', '.join(NIVEAUX_VEILLE)}")
+    return niveau
+
+
+def _intelligence(env: Mapping[str, str]) -> dict[str, Any]:
+    """Réglages de l'intelligence ; les seuils doivent vérifier important <= majeur."""
+    important = _seuil(env, "SEUIL_IMPORTANT", DEFAULT_SEUIL_IMPORTANT)
+    majeur = _seuil(env, "SEUIL_MAJEUR", DEFAULT_SEUIL_MAJEUR)
+    if important > majeur:
+        raise ConfigError(f"il faut SEUIL_IMPORTANT <= SEUIL_MAJEUR ({important:g}, {majeur:g})")
+    return {
+        "seuil_important": important,
+        "seuil_majeur": majeur,
+        "niveau_par_defaut": _niveau(env),
+        "intelligence_budget_s": _nombre(
+            env, "INTELLIGENCE_BUDGET_SECONDES", DEFAULT_INTELLIGENCE_BUDGET_S, strict=True
+        ),
     }
 
 
@@ -266,4 +315,5 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         **_notifications(env),
         **_llm(env),
         **_analyse(env),
+        **_intelligence(env),
     )

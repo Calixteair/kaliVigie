@@ -39,7 +39,7 @@ def _definitions(packs: list[Pack]) -> dict[str, SourceDef]:
 
 def _valeurs(s: SourceDef) -> tuple[Any, ...]:
     kind = "connecteur" if s.connecteur else "rss"
-    return (s.nom, s.niveau, s.primaire, s.origine, s.langue, kind, s.connecteur, True)
+    return (s.nom, s.niveau, s.primaire, s.origine, s.langue, kind, s.connecteur, True, s.groupe)
 
 
 def _sources_existantes(
@@ -47,7 +47,7 @@ def _sources_existantes(
 ) -> dict[str, tuple[int, tuple[Any, ...]]]:
     rows = conn.execute(
         "select url, id, nom, niveau::text, primaire, origine, langue, type::text, connecteur,"
-        " actif from sources where url = any(%s)",
+        " actif, groupe from sources where url = any(%s)",
         (urls,),
     ).fetchall()
     return {r[0]: (r[1], tuple(r[2:])) for r in rows}
@@ -55,8 +55,9 @@ def _sources_existantes(
 
 def _inserer_source(conn: psycopg.Connection, url: str, values: tuple[Any, ...]) -> int:
     row = conn.execute(
-        "insert into sources (url, nom, niveau, primaire, origine, langue, type, connecteur, actif)"
-        " values (%s, %s, %s::niveau_source, %s, %s, %s, %s::type_source, %s, %s) returning id",
+        "insert into sources (url, nom, niveau, primaire, origine, langue, type, connecteur, actif,"
+        " groupe) values (%s, %s, %s::niveau_source, %s, %s, %s, %s::type_source, %s, %s, %s)"
+        " returning id",
         (url, *values),
     ).fetchone()
     return row[0]
@@ -65,7 +66,7 @@ def _inserer_source(conn: psycopg.Connection, url: str, values: tuple[Any, ...])
 def _modifier_source(conn: psycopg.Connection, source_id: int, values: tuple[Any, ...]) -> None:
     conn.execute(
         "update sources set nom=%s, niveau=%s::niveau_source, primaire=%s, origine=%s, langue=%s,"
-        " type=%s::type_source, connecteur=%s, actif=%s where id=%s",
+        " type=%s::type_source, connecteur=%s, actif=%s, groupe=%s where id=%s",
         (*values, source_id),
     )
 

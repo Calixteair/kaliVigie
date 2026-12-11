@@ -244,3 +244,46 @@ def test_dev_et_budget_de_l_analyse() -> None:
 def test_budget_analyse_et_dev_invalides(env: dict[str, str]) -> None:
     with pytest.raises(ConfigError):
         load_config({"DATABASE_URL": "x", **env})
+
+
+def test_defauts_de_l_intelligence() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert (cfg.seuil_important, cfg.seuil_majeur) == (0.4, 0.7)
+    assert cfg.niveau_par_defaut == "important"
+    assert cfg.llm_modele_relecture == "openai/gpt-5.4-mini"
+    assert cfg.intelligence_budget_s == 600.0
+
+
+def test_intelligence_personnalisee() -> None:
+    cfg = load_config(
+        {
+            "DATABASE_URL": "x",
+            "SEUIL_IMPORTANT": "0.2",
+            "SEUIL_MAJEUR": "0.9",
+            "NIVEAU_PAR_DEFAUT": "MAJEUR",
+            "LLM_MODELE_RELECTURE": "mistralai/mistral-medium-3-5",
+            "INTELLIGENCE_BUDGET_SECONDES": "120",
+        }
+    )
+    assert (cfg.seuil_important, cfg.seuil_majeur) == (0.2, 0.9)
+    assert cfg.niveau_par_defaut == "majeur"
+    assert cfg.llm_modele_relecture == "mistralai/mistral-medium-3-5"
+    assert cfg.intelligence_budget_s == 120.0
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"NIVEAU_PAR_DEFAUT": "enorme"},
+        {"SEUIL_IMPORTANT": "1.5"},
+        {"SEUIL_MAJEUR": "nan"},
+        {"SEUIL_IMPORTANT": "0.7", "SEUIL_MAJEUR": "0.6"},
+        {"INTELLIGENCE_BUDGET_SECONDES": "0"},
+        {"INTELLIGENCE_BUDGET_SECONDES": "abc"},
+        {"LLM_MODELE_RELECTURE": "anthropic/claude-sonnet-5.5"},  # même famille que le résumeur
+        {"LLM_MODELE_RESUME": "openai/gpt-5.4", "LLM_MODELE_RELECTURE": "OpenAI/gpt-5.4-mini"},
+    ],
+)
+def test_intelligence_invalide(env: dict[str, str]) -> None:
+    with pytest.raises(ConfigError):
+        load_config({"DATABASE_URL": "x", **env})

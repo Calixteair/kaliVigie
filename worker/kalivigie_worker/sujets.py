@@ -6,7 +6,7 @@ import json
 import logging
 import math
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -14,6 +14,7 @@ from typing import Any, Protocol
 import numpy as np
 import psycopg
 
+from .dates import DATE_REF_SQL
 from .embeddings import DIMENSION, texte_article
 from .juge import MAX_CANDIDATS, MAX_EXTRAIT, MAX_RECENTS, ArticleJuge, CandidatJuge
 from .llm import LlmError
@@ -34,9 +35,9 @@ MAX_ECHECS = 3  # échecs d'analyse après lesquels un article est abandonné (s
 LOCK_ANALYSE = (
     0x4B565F41  # verrou consultatif (« KV_A ») : un seul processus analyse ou réinitialise
 )
+LOCK_INTELLIGENCE = 0x4B565F49  # « KV_I » : un seul passage d'intelligence à la fois
 CENTRE_CLE = "centre_corpus"  # worker_state
 CENTRE_VALIDITE = "1 hour"
-DATE_MIN = "2000-01-01"  # une date de publication antérieure est une erreur de flux
 
 
 class EmbedderLike(Protocol):
@@ -505,9 +506,7 @@ def _lire_lot(conn: psycopg.Connection, limite: int, modele: str) -> list[_Artic
         f"""
         select id, titre, contenu, source_id, statut, date_ref,
                case when embedding_modele = %(modele)s then embedding::text end from (
-          select *, least(case when publie_le >= '{DATE_MIN}'
-                                and publie_le <= now() + interval '1 day'
-                               then publie_le else collecte_le end, now()) as date_ref
+          select *, {DATE_REF_SQL} as date_ref
           from articles where analyse_le is null
         ) a order by date_ref, id limit %(limite)s
         """,  # noqa: S608 (constante)
@@ -681,16 +680,26 @@ def regrouper(
     return report
 
 
+def cumuler[R](total: R, lot: R) -> None:
+    """Ajoute les compteurs d'un lot (rapport dataclass) au total."""
+    for champ in vars(total):
+        setattr(total, champ, getattr(total, champ) + getattr(lot, champ))
+
+
 @contextmanager
-def verrou_analyse(conn: psycopg.Connection) -> Iterator[bool]:
+def verrou(conn: psycopg.Connection, cle: int) -> Iterator[bool]:
     """Verrou consultatif (session) pris sans attendre ; vrai si obtenu, relâché à la sortie."""
-    row = conn.execute("select pg_try_advisory_lock(%s)", (LOCK_ANALYSE,)).fetchone()
+    row = conn.execute("select pg_try_advisory_lock(%s)", (cle,)).fetchone()
     obtenu = bool(row and row[0])
     try:
         yield obtenu
     finally:
         if obtenu:
-            conn.execute("select pg_advisory_unlock(%s)", (LOCK_ANALYSE,))
+            conn.execute("select pg_advisory_unlock(%s)", (cle,))
+
+
+def verrou_analyse(conn: psycopg.Connection) -> AbstractContextManager[bool]:
+    return verrou(conn, LOCK_ANALYSE)
 
 
 def _verifier_reinitialisable(conn: psycopg.Connection) -> None:
@@ -702,12 +711,15 @@ def _verifier_reinitialisable(conn: psycopg.Connection) -> None:
 def reinitialiser(conn: psycopg.Connection) -> int:
     """Dev seulement : vide les sujets, garde embeddings et entités.
 
-    Refuse si un vote, un retour ou une notification existe, ou si une analyse est en cours.
-    Renvoie le nombre d'articles remis à analyser.
+    Refuse si un vote, un retour ou une notification existe, ou si une analyse ou un passage
+    d'intelligence est en cours (les deux verrous sont pris). Renvoie le nombre d'articles remis à
+    analyser.
     """
-    with verrou_analyse(conn) as obtenu:
-        if not obtenu:
+    with verrou(conn, LOCK_ANALYSE) as analyse, verrou(conn, LOCK_INTELLIGENCE) as intelligence:
+        if not analyse:
             raise ReinitialisationRefusee("une analyse est en cours")
+        if not intelligence:
+            raise ReinitialisationRefusee("un passage d'intelligence est en cours")
         _verifier_reinitialisable(conn)
         with conn.transaction():
             conn.execute("delete from sujet_entites")

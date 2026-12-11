@@ -31,11 +31,13 @@ sources:
     niveau: officiel
     primaire: true
     langue: en
+    groupe: Commission européenne
   - nom: Commission européenne, communiqués
     url: https://ec.europa.eu/commission/presscorner/api/rss?language=en
     niveau: officiel
     primaire: true
     langue: en
+    groupe: Commission européenne
   - nom: Parlement européen, à la une
     url: https://www.europarl.europa.eu/rss/doc/top-stories/fr.xml
     niveau: officiel
@@ -80,10 +82,12 @@ sources:
     url: https://www.euractiv.fr/feed/
     niveau: média
     langue: fr
+    groupe: Euractiv
   - nom: Euractiv
     url: https://www.euractiv.com/feed/
     niveau: média
     langue: en
+    groupe: Euractiv
   - nom: Numerama, politique
     url: https://www.numerama.com/politique/feed/
     niveau: média

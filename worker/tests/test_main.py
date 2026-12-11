@@ -81,6 +81,9 @@ def test_run_enregistre_les_taches(monkeypatch: pytest.MonkeyPatch) -> None:
     assert taches["ingest_miniflux"] == 900.0
     assert taches["connectors"] == 3600.0
     assert taches["analyse"] == 300.0
+    assert taches["intelligence"] == 600.0
+    ordre = list(taches)
+    assert ordre.index("intelligence") == ordre.index("analyse") + 1
     assert taches["sommeil"] == 3600.0
 
 
@@ -336,3 +339,42 @@ def test_reinitialiser_en_dev(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_prod_sans_kalivigie_dev() -> None:
     compose = Path(__file__).resolve().parents[2] / "deploy" / "prod" / "compose.yaml"
     assert "KALIVIGIE_DEV" not in compose.read_text()
+
+
+def test_commande_intelligence_limite(monkeypatch: pytest.MonkeyPatch) -> None:
+    vus: list[int | None] = []
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h/db")
+    monkeypatch.setattr(cli, "cmd_intelligence", lambda _c, limite=None: vus.append(limite) or 0)
+    assert cli.main(["intelligence", "--limite", "5"]) == 0
+    assert cli.main(["intelligence"]) == 0
+    assert vus == [5, None]
+
+
+def test_limite_refusee_hors_analyse_et_intelligence() -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["sync", "--limite", "5"])
+    with pytest.raises(SystemExit):
+        cli.main(["intelligence", "--limite", "0"])
+
+
+def test_cmd_intelligence_code_retour(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    rapports = iter([cli.RapportIntelligence(), cli.RapportIntelligence(erreurs=1)])
+    vus: list[int] = []
+
+    def faux(_c: object, _p: object, _a: object, _arret: object, limite: int) -> object:
+        vus.append(limite)
+        return next(rapports)
+
+    monkeypatch.setattr(cli, "connect", lambda _url: FausseConn())
+    monkeypatch.setattr(cli, "passer", faux)
+    cfg = config(packs_dir=tmp_path)
+    assert cli.cmd_intelligence(cfg, 7) == 0
+    assert cli.cmd_intelligence(cfg) == 1
+    assert vus[0] == 7 and vus[1] > 10**6
+
+
+def test_tache_intelligence_transmet_l_arret(monkeypatch: pytest.MonkeyPatch) -> None:
+    vus: list[object] = []
+    monkeypatch.setattr(cli, "intelligence", lambda _c, arret, **_k: vus.append(arret()) or None)
+    cli._intelligence_task(config(), lambda: True)
+    assert vus == [True]

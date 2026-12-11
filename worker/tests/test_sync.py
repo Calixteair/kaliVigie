@@ -350,3 +350,16 @@ def test_id_ignore_si_le_flux_est_celui_d_une_autre_source(db: psycopg.Connectio
     ids = dict(lignes(db, "select url, miniflux_feed_id from sources"))
     assert ids[B] == 100
     assert ids[A] not in (None, 100)
+
+
+def test_groupe_renseigne_puis_mis_a_jour(db: psycopg.Connection) -> None:
+    def groupe() -> str | None:
+        return db.execute("select groupe from sources where url = %s", (A,)).fetchone()[0]
+
+    sync_packs(db, [make_pack("p", src(A, groupe="France Médias Monde"))], None)
+    assert groupe() == "France Médias Monde"
+    rapport = sync_packs(db, [make_pack("p", src(A, groupe="Autre"))], None)
+    assert groupe() == "Autre" and rapport.sources_maj == 1
+    rapport = sync_packs(db, [make_pack("p", src(A))], None)
+    assert groupe() is None and rapport.sources_maj == 1
+    assert sync_packs(db, [make_pack("p", src(A))], None).sources_maj == 0
