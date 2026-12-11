@@ -27,7 +27,7 @@ Complète les contrats P0 à P3. P4 enchaîne, dans le worker, ce que P2 et P3 s
      - `rouge` si le dernier résumé signale une **contradiction**, ou s'il n'y a qu'une source et qu'elle n'est ni `officiel` ni `reference` ;
      - `verte` s'il y a une source primaire `officiel`, ou au moins 3 sources indépendantes dont au moins une `officiel` ou `reference` ;
      - `orange` sinon.
-     - **Géopolitique** : si toutes les sources ont la même `origine` officielle ou d'État d'un seul camp, la fiabilité est plafonnée à `orange`, avec la raison « une seule partie s'exprime ».
+     - **Géopolitique** : si toutes les sources viennent du même pays (toute origine rattachée à un pays : officielle, d'État, média public ou privé ; décision du 2026-12-11), la fiabilité est plafonnée à `orange`, avec la raison « une seule partie s'exprime (sources XX) ». Une confirmation par un autre camp exige une source `officiel` ou `reference` de ce camp.
    - `fiabilite_raisons` : liste de phrases courtes en français, par exemple « 3 sources indépendantes », « source primaire officielle (CERT-FR) », « affirmé par une seule partie », « sources contradictoires ».
    - **Importance** (de 0 à 1, coefficients dans la config) :
      - base selon le nombre de sources indépendantes : 1 → 0,1 ; 2 → 0,3 ; 3 ou 4 → 0,5 ; 5 et plus → 0,7 ;

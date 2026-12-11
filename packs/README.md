@@ -71,7 +71,7 @@ Renseigner `groupe` dès que deux sources ont le même propriétaire ou la même
 
 ## Géopolitique : une seule partie
 
-Dans un pack avec `exige_origine: true`, une source primaire officielle d'un camp ne suffit pas pour la fiabilité `verte`. Il faut en plus une source de niveau `référence`, une source de l'ONU ou une source d'un autre camp. Sinon le sujet reste `orange` (« affirmé par une partie, non confirmé de façon indépendante »). Un libellé d'`origine` hors du vocabulaire ci-dessus est signalé en avertissement dans les journaux du worker.
+Dans un pack avec `exige_origine: true`, toute source rattachée à un pays (officielle, agence ou média d'État, média public ou privé) parle pour ce pays ; ONU, OSINT et think tanks n'ont pas de camp. Si toutes les sources viennent du même pays, le sujet est plafonné à `orange` (« une seule partie s'exprime (sources XX) »). Une source primaire officielle d'un camp ne suffit pas pour la fiabilité `verte`. Il faut en plus une source de niveau `référence`, une source de l'ONU ou une source officielle d'un autre camp (un simple média d'un autre pays qui relaie l'affirmation ne la confirme pas). Sinon le sujet reste `orange` (« affirmé par une partie, non confirmé de façon indépendante »). Un libellé d'`origine` hors du vocabulaire ci-dessus est signalé en avertissement dans les journaux du worker.
 
 Sanctions de l'UE : au 2026-12-07, l'absence de sanctions visant les médias d'État du pack n'a pas été vérifiée sur une source ; ne pas l'affirmer et la revérifier (EU Sanctions Map) à chaque ajout.
 

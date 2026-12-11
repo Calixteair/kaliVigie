@@ -83,8 +83,8 @@ def test_aucune_source() -> None:
         ("agence d'État RU", "RU"),
         ("agence d’État UA", "UA"),
         ("média d'État CN", "CN"),
-        ("média public FR", None),
-        ("média privé FR", None),
+        ("média public FR", "FR"),
+        ("média privé UA", "UA"),
         ("ONU", None),
         ("OSINT", None),
         ("think tank US", None),
@@ -102,7 +102,7 @@ def test_geopolitique_une_seule_partie_plafonne() -> None:
         src("ria", "media", origine="média d'État RU"),
     ]
     couleur, raisons = fiabilite(sources, domaines=["geopolitique"])
-    assert couleur == "orange" and "une seule partie s'exprime" in raisons
+    assert couleur == "orange" and any(r.startswith("une seule partie s'exprime") for r in raisons)
     assert fiabilite(sources, domaines=["cyber"])[0] == "verte"
 
 
@@ -125,7 +125,7 @@ def test_geopolitique_primaire_seule_ou_confirmee_par_un_neutre_non_fiable() -> 
     couleur, raisons = fiabilite([primaire, media], domaines=["geopolitique"])
     assert couleur == "orange"
     assert "affirmé par une partie, non confirmé de façon indépendante" in raisons
-    assert "une seule partie s'exprime" not in raisons
+    assert not any(r.startswith("une seule partie s'exprime") for r in raisons)
 
 
 def test_geopolitique_onu_ou_reference_confirme() -> None:
@@ -142,7 +142,7 @@ def test_geopolitique_une_seule_partie_aussi_sur_orange() -> None:
         src("b", "media", origine="officiel RU"),
     ]
     couleur, raisons = fiabilite(sources, domaines=["geopolitique"])
-    assert couleur == "orange" and "une seule partie s'exprime" in raisons
+    assert couleur == "orange" and any(r.startswith("une seule partie s'exprime") for r in raisons)
 
 
 def test_origine_hors_vocabulaire_journalisee(caplog: pytest.LogCaptureFixture) -> None:
@@ -267,7 +267,8 @@ def test_evaluer_regroupe_par_groupe_et_plafonne_geopolitique(db: psycopg.Connec
     pack = _pack("geopolitique", exige_origine=True)
     evaluer(db, [pack], CONFIG)
     fiab, raisons, _imp, nb, _ = _lire(db, sid)
-    assert (fiab, nb) == ("orange", 2) and "une seule partie s'exprime" in raisons
+    assert (fiab, nb) == ("orange", 2)
+    assert any(r.startswith("une seule partie s'exprime") for r in raisons)
 
 
 def test_evaluer_reprend_un_sujet_touche_et_la_contradiction(db: psycopg.Connection) -> None:
@@ -287,3 +288,16 @@ def test_evaluer_distingue_les_flux_d_un_hote_d_agregation(db: psycopg.Connectio
     sid = _sujet(db, [a, b, c], ["cyber"])
     evaluer(db, [], CONFIG)
     assert _lire(db, sid)[3] == 2
+
+
+def test_sources_d_un_seul_pays_plafonnees_a_orange() -> None:
+    # Kyiv Independent (privé UA) + Ukrinform (agence d'État UA) + une source de référence UA :
+    # une seule partie s'exprime, même avec assez de sources pour viser le vert.
+    sources = [
+        SourceInfo("Kyiv Independent", "media", False, "média privé UA", "kyivindependent.com"),
+        SourceInfo("Ukrinform", "media", False, "agence d'État UA", "ukrinform.net"),
+        SourceInfo("Centre UA", "reference", False, "média privé UA", "centre.ua"),
+    ]
+    couleur, raisons = fiabilite(sources, domaines=("geopolitique",))
+    assert couleur == "orange"
+    assert "une seule partie s'exprime (sources UA)" in raisons

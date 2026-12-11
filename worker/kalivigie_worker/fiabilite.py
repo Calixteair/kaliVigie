@@ -44,7 +44,12 @@ SOURCES_VERTES = (
     3  # sources indépendantes qui confirment, avec une source officielle ou de référence
 )
 DOMAINES_ORIGINE = frozenset({"geopolitique"})  # où le plafond « une seule partie » s'applique
-_CAMP = re.compile(r"(?:officiel|agence d'état|média d'état) ([a-z]{2})", re.IGNORECASE)
+# Toute source rattachée à un pays (officielle, agence ou média d'État, média public ou privé) parle
+# pour ce pays ; ONU, OSINT et think tanks n'ont pas de camp.
+_CAMP = re.compile(
+    r"(?:officiel|agence d'état|média d'état|média public|média privé) ([a-z]{2})", re.IGNORECASE
+)
+RAISON_UNE_PARTIE = "une seule partie s'exprime"
 NIVEAUX_FIABLES = frozenset({"officiel", "reference"})
 # Hôtes qui hébergent les flux de plusieurs éditeurs : l'éditeur est le premier segment du chemin.
 HOTES_AGREGATION = (
@@ -101,8 +106,9 @@ def _une_seule_partie(sources: list[SourceInfo]) -> bool:
 
 
 def _confirmee_hors_camp(sources: list[SourceInfo]) -> bool:
-    """Une source de référence, de l'ONU ou d'un autre camp confirme ce qu'un camp affirme."""
-    camps = {c for s in sources if (c := camp(s.origine))}
+    """Une source de référence, de l'ONU ou officielle d'un autre camp confirme ce qu'un camp
+    affirme ; un simple média d'un autre pays qui relaie l'affirmation ne la confirme pas."""
+    camps = {c for s in sources if s.niveau in NIVEAUX_FIABLES and (c := camp(s.origine))}
     return (
         any(s.niveau == "reference" or (s.origine or "").strip() == ORIGINE_ONU for s in sources)
         or len(camps) >= 2
@@ -146,7 +152,8 @@ def _plafond_origine(sources: list[SourceInfo], couleur: str, raisons: list[str]
     """Domaine où l'origine compte : un camp seul, même officiel, ne dépasse pas `orange`."""
     _signaler_origines(sources)
     if _une_seule_partie(sources):
-        raisons.append("une seule partie s'exprime")
+        raisons.append(f"{RAISON_UNE_PARTIE} (sources {camp(sources[0].origine)})")
+        return "orange" if couleur == "verte" else couleur
     officielle = _primaire_officielle(sources)
     affirme = couleur == "verte" and camp(officielle.origine if officielle else None)
     if affirme and not _confirmee_hors_camp(sources):
