@@ -17,7 +17,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .config import Config
-from .criticite import Criticite, evaluer_sujet
+from .criticite import GROUPE_HIBP, ConfirmationFuite, Criticite, evaluer_sujet
 from .inventaire import MARQUEUR_INVENTAIRE, Produit, charger
 from .packs import Pack
 
@@ -51,6 +51,7 @@ DOMAINES_ORIGINE = frozenset({"geopolitique"})  # où le plafond « une seule pa
 _CAMP = re.compile(
     r"(?:officiel|agence d'état|média d'état|média public|média privé) ([a-z]{2})", re.IGNORECASE
 )
+DOMAINE_FUITES = "fuites"
 RAISON_UNE_PARTIE = "une seule partie s'exprime"
 NIVEAUX_FIABLES = frozenset({"officiel", "reference"})
 # Hôtes qui hébergent les flux de plusieurs éditeurs : l'éditeur est le premier segment du chemin.
@@ -210,7 +211,7 @@ def cle_independance(groupe: str | None, url: str) -> str:
 
 def _sujets_a_evaluer(conn: psycopg.Connection, limite: int) -> list[int]:
     """Sujets actifs jamais évalués ou touchés depuis. Un changement d'inventaire (marqueur
-    `worker_state['inventaire_maj_le']`) ne concerne que les sujets qui portent une CVE."""
+    `worker_state['inventaire_maj_le']`) ne concerne que les sujets à CVE ou de domaine fuites."""
     rows = conn.execute(
         "select id from sujets s where etat = 'actif' and ("
         " evalue_le is null or resume_le > evalue_le or maj_le > evalue_le"
@@ -219,10 +220,11 @@ def _sujets_a_evaluer(conn: psycopg.Connection, limite: int) -> list[int]:
         " or exists (select 1 from sujet_entites e join cve_infos i on i.cve = e.valeur"
         "            where e.sujet_id = s.id and e.type = 'cve' and i.maj_le > s.evalue_le)"
         " or (s.evalue_le < (select maj_le from worker_state where cle = %s)"
-        "     and exists (select 1 from sujet_entites e"
-        "                 where e.sujet_id = s.id and e.type = 'cve')))"
+        "     and (s.domaines @> array[%s::text]"
+        "          or exists (select 1 from sujet_entites e"
+        "                     where e.sujet_id = s.id and e.type = 'cve'))))"
         " order by id limit %s",
-        (MARQUEUR_INVENTAIRE, limite),
+        (MARQUEUR_INVENTAIRE, DOMAINE_FUITES, limite),
     ).fetchall()
     return [r[0] for r in rows]
 
@@ -239,8 +241,8 @@ def sources_du_sujet(conn: psycopg.Connection, sujet_id: int) -> tuple[list[Sour
 
 
 def _urgence_importance(urgent_llm: bool, crit: Criticite) -> bool:
-    """Pour un sujet à criticité, la règle gravité × exposition est la seule source d'urgence."""
-    return crit.urgent if crit.niveau is not None else urgent_llm
+    """Pour un sujet à criticité (ou une fuite), la règle est la seule source d'urgence."""
+    return crit.urgent if crit.niveau is not None or crit.urgence_regle else urgent_llm
 
 
 def _ecrire_evaluation(
@@ -283,7 +285,12 @@ def _evaluer_sujet(
             return
         sources, urgent_llm = sources_du_sujet(conn, sujet_id)
         couleur, raisons = fiabilite(sources, row[0], list(row[1]), domaines_origine)
-        crit = evaluer_sujet(conn, sujet_id, inventaire)
+        fuite = None
+        if DOMAINE_FUITES in row[1]:
+            fuite = ConfirmationFuite(
+                any(s.cle == GROUPE_HIBP for s in sources), _independantes(sources), couleur
+            )
+        crit = evaluer_sujet(conn, sujet_id, inventaire, fuite)
         urgent = _urgence_importance(urgent_llm, crit)
         resultat = (couleur, raisons, importance(sources, urgent), _independantes(sources))
         _ecrire_evaluation(conn, sujet_id, resultat, crit)

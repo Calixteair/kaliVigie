@@ -1,6 +1,6 @@
 # Packs de domaine
 
-Un fichier YAML par domaine : `cyber`, `ia`, `geopolitique`, `reglementation`. Le worker les lit au démarrage puis toutes les heures (`sync_packs`), crée les sources en base et les flux dans Miniflux. Le format de référence est dans `docs/p1-contrat.md`.
+Un fichier YAML par domaine : `cyber`, `ia`, `geopolitique`, `reglementation`, `fuites`. Le worker les lit au démarrage puis toutes les heures (`sync_packs`), crée les sources en base et les flux dans Miniflux. Le format de référence est dans `docs/p1-contrat.md`.
 
 ## Format
 
@@ -45,6 +45,15 @@ Niveaux : `officiel` = autorité émettrice ; `référence` = organisme ou médi
 Règle ReDoS : chaque regex d'`entites.regex` s'exécute sur du texte venu du web ; elle doit finir en moins de 100 ms sur des répétitions de plus de 20 000 caractères (`worker/tests/test_packs.py` le vérifie sur les vrais packs) : pas de quantificateurs imbriqués ni d'alternatives qui se recouvrent.
 
 Retirer une source du YAML la désactive (jamais supprimée en base).
+
+## Fuites de données
+
+Le pack `fuites` suit les fuites par des sources publiques qui **parlent** des fuites : Have I Been Pwned, DataBreaches.net, la presse, la CNIL, et des trackers de revendications (ransomware.live, BonjourLaFuite). **Jamais** un forum de fuite, une place de marché ni un site qui héberge les données volées, même pour les consulter : on ne référence que des sources qui décrivent la fuite sans la diffuser.
+
+- Have I Been Pwned (`niveau: référence`, `primaire: true`, `groupe: Have I Been Pwned`) vérifie les fuites avant de les lister : c'est la confirmation la plus forte. Son flux FeedBurner suffit, pas de connecteur.
+- Une revendication (ransomware.live, BonjourLaFuite) est **non vérifiée** : `niveau: communauté`, `primaire` absent, donc fiabilité `rouge` quand elle est seule.
+- Un tracker sans flux RSS ni API publique reste en commentaire YAML « à surveiller, pas de flux » (FrenchBreaches).
+- La règle d'urgence est dans `docs/p4-contrat.md` (« Fuites de données »). Le `groupe` Have I Been Pwned est lu par le code (`criticite.GROUPE_HIBP`) : ne pas le renommer sans l'adapter.
 
 ## Libellés d'`origine` (géopolitique)
 

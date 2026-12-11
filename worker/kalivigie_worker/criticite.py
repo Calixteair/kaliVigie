@@ -22,11 +22,16 @@ __all__ = [
     "SEUIL_ELEVEE",
     "SEUIL_MOYENNE",
     "Criticite",
+    "GROUPE_HIBP",
+    "RAISON_REVENDICATION",
+    "ConfirmationFuite",
     "concerne",
     "criticite",
     "evaluer_sujet",
+    "motif_confirmation",
     "produits_concernes",
     "urgent",
+    "urgent_fuite",
 ]
 
 SEUIL_CRITIQUE = 9.0
@@ -121,6 +126,38 @@ def urgent(niveau: str | None, cvss: float | None, exploitee: bool, concerne: bo
     return niveau == "elevee" or (exploitee and cvss is not None and cvss >= SEUIL_MOYENNE)
 
 
+# Groupe des sources Have I Been Pwned (packs/fuites.yaml) : une fuite qu'il liste est vérifiée.
+GROUPE_HIBP = "Have I Been Pwned"
+RAISON_REVENDICATION = "Revendication non confirmée"
+SOURCES_CONFIRMATION = 2
+
+
+@dataclass(frozen=True)
+class ConfirmationFuite:
+    """Ce que l'on sait d'une fuite pour la confirmer : sources, fiabilité déjà calculée."""
+
+    hibp: bool
+    sources_independantes: int
+    fiabilite: str
+
+
+def motif_confirmation(c: ConfirmationFuite) -> str | None:
+    """Pourquoi la fuite est confirmée, ou None pour une simple revendication : une source Have I
+    Been Pwned, ou au moins 2 sources indépendantes, ou une fiabilité qui n'est pas `rouge`."""
+    if c.hibp:
+        return "Have I Been Pwned"
+    if c.sources_independantes >= SOURCES_CONFIRMATION:
+        return f"{c.sources_independantes} sources indépendantes"
+    if c.fiabilite != "rouge":
+        return f"fiabilité {c.fiabilite}"
+    return None
+
+
+def urgent_fuite(concerne: bool, confirmee: bool) -> bool:
+    """Une fuite est urgente si elle touche un service de l'inventaire et qu'elle est confirmée."""
+    return concerne and confirmee
+
+
 @dataclass(frozen=True)
 class Criticite:
     """Résultat pour un sujet : niveau, exposition, urgence et raisons lisibles."""
@@ -129,6 +166,8 @@ class Criticite:
     concerne: bool = False
     urgent: bool = False
     raisons: list[str] = field(default_factory=list)
+    # Vrai quand l'urgence vient d'une règle (pas du LLM) alors qu'il n'y a pas de niveau : fuites.
+    urgence_regle: bool = False
 
 
 @dataclass(frozen=True)
@@ -179,17 +218,37 @@ def _raison_gravite(info: InfoCve, niveau: str) -> str:
     return f"{_LIBELLES[niveau]} : {', '.join(parts)}"
 
 
+def _evaluer_fuite(
+    conn: psycopg.Connection,
+    sujet_id: int,
+    inventaire: Sequence[Produit],
+    confirmation: ConfirmationFuite,
+) -> Criticite:
+    """Fuite sans CVE : exposition, confirmation, urgence. Pas de niveau (pas de CVSS)."""
+    termes, titres = _textes(conn, sujet_id)
+    produits = produits_concernes(termes, titres, inventaire)
+    motif = motif_confirmation(confirmation)
+    raisons = [f"Te concerne : {', '.join(produits)} (ton inventaire)"] if produits else []
+    raisons.append(f"Fuite confirmée ({motif})" if motif else RAISON_REVENDICATION)
+    urgence = urgent_fuite(bool(produits), motif is not None)
+    return Criticite(None, bool(produits), urgence, raisons, urgence_regle=True)
+
+
 def evaluer_sujet(
-    conn: psycopg.Connection, sujet_id: int, inventaire: Sequence[Produit]
+    conn: psycopg.Connection,
+    sujet_id: int,
+    inventaire: Sequence[Produit],
+    fuite: ConfirmationFuite | None = None,
 ) -> Criticite:
     """Criticité, exposition et urgence d'un sujet.
 
-    Réservé aux sujets qui portent une CVE. Niveau et urgence viennent de chaque CVE prise seule :
-    niveau maximal, « ou » des urgences. Sans CVSS ni KEV pour aucune, pas de criticité.
+    Pour un sujet qui porte une CVE, niveau et urgence viennent de chaque CVE prise seule : niveau
+    maximal, « ou » des urgences. Sans CVSS ni KEV pour aucune, pas de criticité. Un sujet du
+    domaine `fuites` sans CVE (`fuite` renseignée) reçoit l'exposition et la règle des fuites.
     """
     cves = _infos_cve(conn, sujet_id)
     if not cves:
-        return Criticite()
+        return _evaluer_fuite(conn, sujet_id, inventaire, fuite) if fuite else Criticite()
     termes, titres = _textes(conn, sujet_id)
     produits = produits_concernes(termes, titres, inventaire)
     urgence = any(urgent(c.niveau, c.cvss, c.exploitee, bool(produits)) for c in cves)

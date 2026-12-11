@@ -1,0 +1,116 @@
+id: fuites
+nom: Fuites de données
+version: 1
+description: Fuites et revendications de données, FR et monde, vues par des sources publiques qui en parlent (jamais par des sites qui hébergent les données volées).
+fenetre_jours: 30
+exige_origine: false
+sources:
+  # Vérifié par un tiers : Have I Been Pwned n'ajoute une fuite qu'après examen des données.
+  # Flux FeedBurner officiel (lien self du flux : haveibeenpwned.com/feed/breaches/) ; l'API JSON publique
+  # /api/v3/breaches répond aussi, mais le RSS suffit, donc pas de connecteur dédié.
+  - nom: Have I Been Pwned, dernières fuites
+    url: https://feeds.feedburner.com/HaveIBeenPwnedLatestBreaches
+    niveau: référence
+    primaire: true
+    langue: en
+    groupe: Have I Been Pwned
+  # Médias qui racontent les fuites
+  - nom: DataBreaches.net
+    url: https://databreaches.net/feed/
+    niveau: média
+    langue: en
+  - nom: Zataz
+    url: https://www.zataz.com/feed/
+    niveau: média
+    langue: fr
+  - nom: BleepingComputer
+    url: https://feeds.feedburner.com/BleepingComputer
+    niveau: média
+    langue: en
+    groupe: BleepingComputer
+  # Revendications non vérifiées : une fuite annoncée par un groupe de rançongiciel n'est pas une fuite prouvée.
+  # Les descriptions du flux sont générées par IA : on ne s'y fie pas.
+  - nom: ransomware.live, revendications
+    url: https://www.ransomware.live/rss.xml
+    niveau: communauté
+    langue: en
+  # Tracker français de fuites (liens et métadonnées, pas les données). Le domaine bonjourlafuite.org
+  # ne répond pas ; le flux vit sur bonjourlafuite.eu.org.
+  - nom: BonjourLaFuite
+    url: https://bonjourlafuite.eu.org/feed.xml
+    niveau: communauté
+    langue: fr
+  # Autorité
+  - nom: CNIL, actualités
+    url: https://www.cnil.fr/fr/rss.xml
+    niveau: officiel
+    primaire: true
+    langue: fr
+  # À surveiller, pas de flux : FrenchBreaches (frenchbreaches.com) répond 403 aux clients automatisés
+  # sur /feed et /api, et n'a pas de flux RSS public ; ne pas contourner.
+entites:
+  liste:
+    # Opérateurs et fournisseurs d'accès
+    - Free Mobile
+    - Freebox
+    - Bouygues Telecom
+    - SFR
+    - Orange France
+    - Orange Business
+    - Iliad
+    - La Poste Mobile
+    - Sosh
+    # Banques et assurances
+    - BNP Paribas
+    - Société Générale
+    - Crédit Agricole
+    - Crédit Mutuel
+    - La Banque Postale
+    - Caisse d'Épargne
+    - Boursorama
+    - LCL
+    - AXA
+    - MAIF
+    - Malakoff Humanis
+    # Administrations et santé
+    - France Travail
+    - Pôle emploi
+    - France Connect
+    - Ameli
+    - Assurance Maladie
+    - Doctolib
+    - Cegedim
+    # Commerce et plateformes
+    - Leroy Merlin
+    - Decathlon
+    - Auchan
+    - Carrefour
+    - Cdiscount
+    - Fnac
+    - Darty
+    - Vinted
+    - Leboncoin
+    - Booking.com
+    - Air France
+    - SNCF
+    - Uber
+    - DoorDash
+    - Deezer
+    # Éditeurs et services mondiaux
+    - Microsoft
+    - Google
+    - Facebook
+    - Instagram
+    - LinkedIn
+    - Dropbox
+    - Snowflake
+    - Salesforce
+    - Ticketmaster
+    - AT&T
+    - T-Mobile
+nouveau_si:
+  - fuite confirmée par la victime
+  - nombre de comptes révisé
+  - ajout à Have I Been Pwned
+  - avis ou sanction de la CNIL
+urgent_si: "fuite confirmée (Have I Been Pwned, ou 2 sources indépendantes, ou fiabilité non rouge) + service de l'inventaire ; une revendication seule reste visible, marquée « te concerne », mais pas urgente"
