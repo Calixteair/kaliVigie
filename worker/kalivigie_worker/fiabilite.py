@@ -17,6 +17,8 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .config import Config
+from .criticite import Criticite, evaluer_sujet
+from .inventaire import MARQUEUR_INVENTAIRE, Produit, charger
 from .packs import Pack
 
 __all__ = [
@@ -207,13 +209,20 @@ def cle_independance(groupe: str | None, url: str) -> str:
 
 
 def _sujets_a_evaluer(conn: psycopg.Connection, limite: int) -> list[int]:
+    """Sujets actifs jamais évalués ou touchés depuis. Un changement d'inventaire (marqueur
+    `worker_state['inventaire_maj_le']`) ne concerne que les sujets qui portent une CVE."""
     rows = conn.execute(
         "select id from sujets s where etat = 'actif' and ("
         " evalue_le is null or resume_le > evalue_le or maj_le > evalue_le"
         " or exists (select 1 from sujet_articles sa where sa.sujet_id = s.id"
-        "            and sa.ajoute_le > s.evalue_le))"
+        "            and sa.ajoute_le > s.evalue_le)"
+        " or exists (select 1 from sujet_entites e join cve_infos i on i.cve = e.valeur"
+        "            where e.sujet_id = s.id and e.type = 'cve' and i.maj_le > s.evalue_le)"
+        " or (s.evalue_le < (select maj_le from worker_state where cle = %s)"
+        "     and exists (select 1 from sujet_entites e"
+        "                 where e.sujet_id = s.id and e.type = 'cve')))"
         " order by id limit %s",
-        (limite,),
+        (MARQUEUR_INVENTAIRE, limite),
     ).fetchall()
     return [r[0] for r in rows]
 
@@ -229,8 +238,41 @@ def sources_du_sujet(conn: psycopg.Connection, sujet_id: int) -> tuple[list[Sour
     return sources, any(r[6] for r in rows)
 
 
+def _urgence_importance(urgent_llm: bool, crit: Criticite) -> bool:
+    """Pour un sujet à criticité, la règle gravité × exposition est la seule source d'urgence."""
+    return crit.urgent if crit.niveau is not None else urgent_llm
+
+
+def _ecrire_evaluation(
+    conn: psycopg.Connection,
+    sujet_id: int,
+    resultat: tuple[str, list[str], float, int],
+    crit: Criticite,
+) -> None:
+    couleur, raisons, importance_, nb_sources = resultat
+    conn.execute(
+        "update sujets set fiabilite = %s::fiabilite, fiabilite_raisons = %s, importance = %s,"
+        " nb_sources_independantes = %s, criticite = %s, criticite_raisons = %s, concerne = %s,"
+        " urgent_criticite = %s, evalue_le = now() where id = %s",
+        (
+            couleur,
+            Jsonb(raisons),
+            importance_,
+            nb_sources,
+            crit.niveau,
+            Jsonb(crit.raisons),
+            crit.concerne,
+            crit.urgent,
+            sujet_id,
+        ),
+    )
+
+
 def _evaluer_sujet(
-    conn: psycopg.Connection, sujet_id: int, domaines_origine: frozenset[str]
+    conn: psycopg.Connection,
+    sujet_id: int,
+    domaines_origine: frozenset[str],
+    inventaire: list[Produit],
 ) -> None:
     with conn.transaction():
         # Verrou avant la lecture des sources : un article rattaché en parallèle n'échappe pas.
@@ -239,20 +281,12 @@ def _evaluer_sujet(
         ).fetchone()
         if row is None:
             return
-        contradiction, domaines = row[0], list(row[1])
-        sources, urgent = sources_du_sujet(conn, sujet_id)
-        couleur, raisons = fiabilite(sources, contradiction, domaines, domaines_origine)
-        conn.execute(
-            "update sujets set fiabilite = %s::fiabilite, fiabilite_raisons = %s, importance = %s,"
-            " nb_sources_independantes = %s, evalue_le = now() where id = %s",
-            (
-                couleur,
-                Jsonb(raisons),
-                importance(sources, urgent),
-                _independantes(sources),
-                sujet_id,
-            ),
-        )
+        sources, urgent_llm = sources_du_sujet(conn, sujet_id)
+        couleur, raisons = fiabilite(sources, row[0], list(row[1]), domaines_origine)
+        crit = evaluer_sujet(conn, sujet_id, inventaire)
+        urgent = _urgence_importance(urgent_llm, crit)
+        resultat = (couleur, raisons, importance(sources, urgent), _independantes(sources))
+        _ecrire_evaluation(conn, sujet_id, resultat, crit)
 
 
 def evaluer(
@@ -266,9 +300,10 @@ def evaluer(
     """
     domaines_origine = frozenset(p.id for p in packs if p.exige_origine) or DOMAINES_ORIGINE
     rapport = RapportEvaluation()
+    inventaire = charger(conn)
     for sujet_id in _sujets_a_evaluer(conn, limite):
         try:
-            _evaluer_sujet(conn, sujet_id, domaines_origine)
+            _evaluer_sujet(conn, sujet_id, domaines_origine, inventaire)
             rapport.evalues += 1
         except psycopg.Error:
             rapport.erreurs += 1

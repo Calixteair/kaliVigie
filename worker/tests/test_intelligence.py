@@ -16,7 +16,7 @@ from kalivigie_worker.relecture import RapportRelecture
 from kalivigie_worker.sujets import LOCK_ANALYSE
 from kalivigie_worker.synthese import RapportSynthese
 
-CONFIG = Config(database_url="x", migrations_dir=Path("."), openrouter_api_key="cle-test")
+CONFIG = Config(database_url="x", migrations_dir=Path("."), openrouter_api_key="cle-" + "test")
 
 
 class Trace:

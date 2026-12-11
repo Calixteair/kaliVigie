@@ -12,7 +12,7 @@ La procédure exacte (accès au VPS, élévation de droits, source du token Open
    - `miniflux/miniflux:2.3.6`
 
    Réseaux : `internal`, `egress` (créé par la stack) et `nginx-reverse-proxy` (externe, app seule).
-2. **Secrets** : lancer `setup-bao.sh` sur le VPS en root, token root OpenBao sur stdin. Il crée les secrets Postgres (dont `APP_DB_PASSWORD`), Miniflux, l'app et l'AppRole `kalivigie-prod`. Les clés de service (`MINIFLUX_API_KEY`, `OPENROUTER_API_KEY`, ntfy, SMTP, Keycloak) se posent ensuite avec `setup-bao.sh set NOM`. `MINIFLUX_API_KEY` reste vide tant que l'étape 6 n'est pas faite : le worker synchronise alors les packs dans sa base mais ne parle pas à Miniflux.
+2. **Secrets** : lancer `setup-bao.sh` sur le VPS en root, token root OpenBao sur stdin. Il crée les secrets Postgres (dont `APP_DB_PASSWORD`), Miniflux, l'app et l'AppRole `kalivigie-prod`. Les clés de service (`MINIFLUX_API_KEY`, `OPENROUTER_API_KEY`, `NVD_API_KEY` (optionnelle : clé NVD, 50 requêtes par 30 s au lieu de 5), ntfy, SMTP, Keycloak) se posent ensuite avec `setup-bao.sh set NOM`. `MINIFLUX_API_KEY` reste vide tant que l'étape 6 n'est pas faite : le worker synchronise alors les packs dans sa base mais ne parle pas à Miniflux.
 3. **Harbor** : projet `kalivigie` et identifiants dans `cicd/harbor/kalivigie`.
 4. **Rôles Postgres** : après le premier démarrage de `kalivigie-db`, créer dans l'instance (mots de passe = `MINIFLUX_DB_PASSWORD` et `APP_DB_PASSWORD` d'OpenBao, jamais écrits en clair) :
    ```sql

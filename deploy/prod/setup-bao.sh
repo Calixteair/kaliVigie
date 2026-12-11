@@ -5,7 +5,7 @@
 # au premier déploiement (tag signé). Idempotent. N'affiche aucun secret.
 # MINIFLUX_API_KEY : emplacement vide à la création ; la clé ne naît que dans l'interface de Miniflux
 # (Réglages > Clés d'API), puis se pose avec « set MINIFLUX_API_KEY » (voir README.md).
-# Ne crée pas les clés de service (MINIFLUX_API_KEY, OPENROUTER_API_KEY, NTFY_*, SMTP_*, KEYCLOAK_*) :
+# Ne crée pas les clés de service (MINIFLUX_API_KEY, OPENROUTER_API_KEY, NVD_API_KEY, NTFY_*, SMTP_*, KEYCLOAK_*) :
 # facultatives, gardées à chaque relance. Pour en poser une, saisie masquée au terminal (ssh -t),
 # jamais dans un fichier ni dans l'historique : ajouter « set NOM » après le script.
 # La commande exacte (accès SSH, élévation, source du token) est dans le dépôt d'infra privé.
@@ -14,7 +14,7 @@ set -eu
 export BAO_ADDR=http://127.0.0.1:8200; read -r BAO_TOKEN; export BAO_TOKEN
 STACK=kalivigie
 # Clés facultatives de secret/kalivigie/prod/app : le worker, l'app et le compose les acceptent vides
-OPTIONNELLES="MINIFLUX_API_KEY OPENROUTER_API_KEY NTFY_URL NTFY_TOPIC SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD MAIL_FROM KEYCLOAK_ISSUER KEYCLOAK_CLIENT_ID KEYCLOAK_CLIENT_SECRET"
+OPTIONNELLES="MINIFLUX_API_KEY OPENROUTER_API_KEY NVD_API_KEY NTFY_URL NTFY_TOPIC SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD MAIL_FROM KEYCLOAK_ISSUER KEYCLOAK_CLIENT_ID KEYCLOAK_CLIENT_SECRET"
 # Alphanumérique seulement : les mots de passe entrent dans des URL sans échappement
 rnd() { openssl rand -base64 96 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 # Contenu d'un secret en JSON. « {} » seulement si le secret n'existe pas encore ; toute autre

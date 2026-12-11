@@ -15,6 +15,7 @@ from kalivigie_worker.connectors.base import (
     ConnecteurIndisponible,
     Echeance,
     Etat,
+    InfoKev,
     Rejets,
     Resultat,
     date_utc,
@@ -59,18 +60,28 @@ def _article(v: dict[str, Any], ajout: datetime) -> ArticleIn:
     )
 
 
-def _entrees(vulns: list[Any], seuil: datetime, rejets: Rejets) -> list[ArticleIn]:
-    articles = []
+def _info(v: dict[str, Any]) -> InfoKev:
+    return InfoKev(str(v["cveID"]).upper(), v.get("knownRansomwareCampaignUse") == "Known")
+
+
+def _entrees(
+    vulns: list[Any], seuil: datetime, rejets: Rejets
+) -> tuple[list[ArticleIn], list[InfoKev]]:
+    """Un article par ajout de la fenêtre de collecte, mais une `InfoKev` pour **toute** entrée
+    valide du catalogue : `kev` ne dépend pas de l'âge de l'ajout."""
+    articles, infos = [], []
     for v in vulns:
         try:
             if not isinstance(v, dict):
                 raise TypeError("entrée qui n'est pas un objet")
             ajout = date_utc(v["dateAdded"])
+            info = _info(v)
             if ajout.date() >= seuil.date():
                 articles.append(_article(v, ajout))
+            infos.append(info)
         except ELEMENT_FAUTIF as e:
             rejets.signaler(v.get("cveID") if isinstance(v, dict) else v, e)
-    return articles
+    return articles, infos
 
 
 def fetch(source: SourceDef, etat: Etat, client: httpx.Client, echeance: Echeance) -> Resultat:
@@ -82,4 +93,5 @@ def fetch(source: SourceDef, etat: Etat, client: httpx.Client, echeance: Echeanc
         raise ConnecteurIndisponible("KEV : champ « vulnerabilities » absent")
     rejets = Rejets("CISA KEV")
     seuil = debut_fenetre(etat.depuis) - MARGE
-    return Resultat(_entrees(vulns, seuil, rejets), ignores=rejets.compte)
+    articles, infos = _entrees(vulns, seuil, rejets)
+    return Resultat(articles, kev=infos, ignores=rejets.compte)

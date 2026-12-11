@@ -136,6 +136,18 @@ def test_kev_rancongiciel_connu() -> None:
     assert "rançongiciels : oui" in arts[1].contenu
 
 
+def test_kev_infos_pour_tout_le_catalogue_pas_seulement_la_fenetre() -> None:
+    res = lancer(cisa_kev, source("cisa_kev"), None, kev_client())
+    assert len(res.articles) == 2  # la fenêtre ne garde que deux ajouts
+    infos = {k.cve: k.rancongiciel for k in res.kev}
+    assert set(infos) == {
+        "CVE-2026-139934",
+        "CVE-2026-80325",
+        "CVE-2020-29583",
+    }  # ajout de 2021 aussi
+    assert infos["CVE-2026-80325"] is True and infos["CVE-2026-139934"] is False
+
+
 def test_kev_element_fautif_ignore_sans_bloquer() -> None:
     c = kev_client(
         [

@@ -61,6 +61,14 @@ class Etat:
     memoire: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class InfoKev:
+    """Une CVE du catalogue KEV (exploitation active) ; écrite dans `cve_infos` par le runner."""
+
+    cve: str
+    rancongiciel: bool
+
+
 @dataclass
 class Resultat:
     """Sortie d'un connecteur. `depuis` None : le runner avance l'état à l'heure de début."""
@@ -69,6 +77,7 @@ class Resultat:
     depuis: datetime | None = None
     memoire: dict[str, Any] = field(default_factory=dict)
     ignores: int = 0
+    kev: list[InfoKev] = field(default_factory=list)
 
 
 class Connecteur(Protocol):

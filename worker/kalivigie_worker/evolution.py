@@ -1,11 +1,12 @@
 """Évolution des sujets : chaque article rattaché apporte-t-il du nouveau ? (docs/p4-contrat.md)
 
-Le premier article d'un sujet apporte par définition ; un article d'une source d'urgence (KEV)
-aussi, sans LLM. Les autres passent par le tri LLM, qui les compare au résumé du sujet ou, à
-défaut, aux titres des articles précédents. Sans LLM, `apporte` reste NULL, le tri est sauté et le
-reste du passage continue. Un article dont le tri échoue trois fois est écarté. Les sujets non
-actifs sont soldés sans LLM. L'appel LLM se fait hors transaction. Le texte libre `urgent_si` des
-packs n'est pas exploité en V0.
+Le premier article d'un sujet apporte par définition ; un article d'une source KEV aussi, sans
+LLM. Il n'est plus urgent d'office : l'urgence d'une CVE vient de la criticité opérationnelle
+(`criticite.py`), calculée à l'évaluation. Les autres passent par le tri LLM, qui les compare au
+résumé du sujet ou, à défaut, aux titres des articles précédents. Sans LLM, `apporte` reste NULL,
+le tri est sauté et le reste du passage continue. Un article dont le tri échoue trois fois est
+écarté. Les sujets non actifs sont soldés sans LLM. L'appel LLM se fait hors transaction. Le
+texte libre `urgent_si` des packs n'est pas exploité en V0.
 """
 
 from __future__ import annotations
@@ -33,7 +34,9 @@ APPORT_PREMIER = "nouveau sujet"
 APPORT_KEV = "ajout au catalogue KEV"
 APPORT_IMPOSSIBLE = "tri impossible"
 APPORT_DORMANT = "sujet dormant"
-CONNECTEURS_URGENTS = frozenset({"cisa_kev"})  # un article de ces sources est toujours urgent
+CONNECTEURS_KEV = frozenset(
+    {"cisa_kev"}
+)  # un article de ces sources apporte sans passer par le tri
 
 
 @dataclass
@@ -59,7 +62,7 @@ class _Article:
     titre: str
     debut: str
     date: datetime  # date de référence bornée
-    urgent_regle: bool
+    kev: bool
     en_attente: bool
 
 
@@ -105,7 +108,7 @@ def _charger(conn: psycopg.Connection, sujet_id: int) -> tuple[list[_Article], b
         " from sujet_articles sa join articles a on a.id = sa.article_id"
         " join sources s on s.id = a.source_id where sa.sujet_id = %s"
         f" order by {ref}, a.id",
-        (sorted(CONNECTEURS_URGENTS), sujet_id),
+        (sorted(CONNECTEURS_KEV), sujet_id),
     ).fetchall()
     articles = [_Article(r[0], r[1], r[2], r[3], bool(r[4]), r[5]) for r in rows]
     return articles, any(r[6] for r in rows)
@@ -217,9 +220,9 @@ def _verdict(
     p: _Passage, sujet_id: int, sujet: SujetTri, article: _Article, premier: bool
 ) -> ResultatTri | None:
     if premier:
-        return ResultatTri(True, APPORT_PREMIER, article.urgent_regle)
-    if article.urgent_regle:
-        return ResultatTri(True, APPORT_KEV, True)
+        return ResultatTri(True, APPORT_PREMIER, False)
+    if article.kev:
+        return ResultatTri(True, APPORT_KEV, False)
     return _tri_llm(p, sujet_id, sujet, article)
 
 

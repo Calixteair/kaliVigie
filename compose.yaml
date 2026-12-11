@@ -81,6 +81,8 @@ services:
       MINIFLUX_USERNAME: admin
       MINIFLUX_PASSWORD: admin-dev-seulement
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Optionnelle : relève la limite de l'API NVD (CVSS) de 5 à 50 requêtes par 30 s
+      NVD_API_KEY: ${NVD_API_KEY:-}
       # Regroupement en sujets : cosinus recentré sur le corpus (docs/p2-reglage.md)
       SEUIL_SIMILARITE: ${SEUIL_SIMILARITE:-0.72}
       CENTRER_CORPUS: ${CENTRER_CORPUS:-1}
@@ -105,6 +107,7 @@ services:
       SEUIL_MAJEUR: ${SEUIL_MAJEUR:-0.7}
       NIVEAU_PAR_DEFAUT: ${NIVEAU_PAR_DEFAUT:-important}
       INTELLIGENCE_BUDGET_SECONDES: ${INTELLIGENCE_BUDGET_SECONDES:-600}
+      NVD_BUDGET_SECONDES: ${NVD_BUDGET_SECONDES:-180}
       # Dev seulement, absent de la prod : autorise les commandes destructives (analyse --reinitialiser)
       KALIVIGIE_DEV: "1"
     # Mêmes plafonds qu'en prod (deploy/prod/compose.yaml) : la mémoire se règle ici, pas en prod

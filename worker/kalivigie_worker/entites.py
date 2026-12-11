@@ -17,9 +17,11 @@ MAX_CARACTERES = 20_000
 # plafond tient les valeurs loin de la limite d'une entrée d'index btree (~2,7 ko) de sujet_entites.
 MAX_VALEUR = 200
 
-_CVE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
+# ASCII seulement : `\d` accepterait des chiffres Unicode (arabes-indiens, etc.), que NVD refuse.
+CVE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE | re.ASCII)
+CVE_SQL = "^CVE-[0-9]{4}-[0-9]{4,7}$"  # même motif pour Postgres (sensible à la casse)
 _MOTIFS_INTEGRES: dict[str, re.Pattern[str]] = {
-    "cve": _CVE,
+    "cve": CVE,
     "celex": re.compile(r"\b[1-9]\d{4}[A-Z]{1,2}\d{4}\b"),
     "nor": re.compile(r"\b[A-Z]{4}\d{7}[A-Z]\b"),
 }
@@ -41,10 +43,23 @@ class Entites:
         )
 
 
-def _plier(texte: str) -> str:
-    """Minuscules sans accents, pour comparer sans tenir compte de la casse ni des accents."""
+def normaliser(texte: str) -> str:
+    """Minuscules, sans accents, blancs (insécables compris) réduits à une espace : pour comparer
+    sans tenir compte de la casse, des accents ni de la mise en forme."""
     decompose = unicodedata.normalize("NFD", texte.casefold())
-    return "".join(c for c in decompose if not unicodedata.combining(c))
+    sans_accents = "".join(c for c in decompose if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", sans_accents).strip()
+
+
+def motif_mot(nom: str, *, casse: bool = False) -> re.Pattern[str] | None:
+    """Motif d'un nom en mots entiers. Par défaut à chercher dans un texte passé par `normaliser` ;
+    avec `casse`, à chercher dans le texte brut en respectant la casse (blancs tolérés)."""
+    if casse:
+        mots = nom.split()
+        corps = r"\s+".join(re.escape(m) for m in mots)
+    else:
+        corps = re.escape(normaliser(nom))
+    return re.compile(rf"(?<!\w){corps}(?!\w)") if corps else None
 
 
 @dataclass(frozen=True)
@@ -62,7 +77,7 @@ class _PackEntites:
 def _compiler_termes(liste: Iterable[str]) -> _Termes | None:
     originaux: dict[str, str] = {}
     for terme in liste:
-        plie = _plier(terme.strip())
+        plie = normaliser(terme)
         if plie:
             originaux.setdefault(plie, terme.strip())
     if not originaux:
@@ -80,7 +95,7 @@ def _ajouter(forts: dict[str, set[str]], type_: str, valeur: str) -> None:
     valeur = valeur.strip()
     if len(valeur) > MAX_VALEUR:
         return
-    if _CVE.fullmatch(valeur):  # motif de pack qui ne voit qu'une CVE : pas de doublon avec `cve`
+    if CVE.fullmatch(valeur):  # motif de pack qui ne voit qu'une CVE : pas de doublon avec `cve`
         type_, valeur = "cve", valeur.upper()
     if valeur:
         forts.setdefault(type_, set()).add(valeur)
@@ -114,4 +129,4 @@ class Extracteur:
 def _termes_trouves(termes: _Termes | None, brut: str) -> set[str]:
     if termes is None:
         return set()
-    return {termes.originaux[m.group(0)] for m in termes.motif.finditer(_plier(brut))}
+    return {termes.originaux[m.group(0)] for m in termes.motif.finditer(normaliser(brut))}

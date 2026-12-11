@@ -10,7 +10,7 @@ import pytest
 from kalivigie_worker import migrations
 from kalivigie_worker.articles import ArticleIn
 from kalivigie_worker.connectors import CONNECTEURS, runner
-from kalivigie_worker.connectors.base import Echeance, Etat, Resultat
+from kalivigie_worker.connectors.base import Echeance, Etat, InfoKev, Resultat
 from kalivigie_worker.packs import Pack, SourceDef
 
 REAL_MIGRATIONS = Path(__file__).resolve().parents[2] / "db" / "migrations"
@@ -164,3 +164,38 @@ def test_echeance_invalide_fait_echouer_la_source(
         db, [pack(mauvaise, definition(URL_B, "eurlex"))], httpx.Client()
     )
     assert rapport.sources == 1 and "echeance_secondes" in rapport.erreurs[0]
+
+
+def test_kev_ecrit_cve_infos_et_met_a_jour(
+    db: psycopg.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def kev(infos: list[InfoKev]) -> Any:
+        return lambda *_: Resultat([art(1)], kev=infos)
+
+    monkeypatch.setitem(CONNECTEURS, "cisa_kev", kev([InfoKev("CVE-2026-1", False)]))
+    monkeypatch.setitem(CONNECTEURS, "eurlex", faux([], []))
+    runner.run_connectors(db, PACKS, httpx.Client())
+    ligne = "select kev, rancongiciel, cvss, nvd_le from cve_infos where cve = 'CVE-2026-1'"
+    assert db.execute(ligne).fetchone() == (True, False, None, None)
+    monkeypatch.setitem(CONNECTEURS, "cisa_kev", kev([InfoKev("CVE-2026-1", True)]))
+    runner.run_connectors(db, PACKS, httpx.Client())
+    assert db.execute(ligne).fetchone() == (True, True, None, None)
+
+
+def test_kev_inchange_ne_fait_pas_avancer_maj_le(
+    db: psycopg.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    infos = [InfoKev("CVE-2026-1", False), InfoKev("CVE-2026-2", True)]
+    monkeypatch.setitem(CONNECTEURS, "cisa_kev", lambda *_: Resultat([art(1)], kev=infos))
+    monkeypatch.setitem(CONNECTEURS, "eurlex", faux([], []))
+    runner.run_connectors(db, PACKS, httpx.Client())
+    db.execute("update cve_infos set maj_le = '2020-01-01'")
+    runner.run_connectors(db, PACKS, httpx.Client())
+    assert db.execute("select count(*) from cve_infos where maj_le = '2020-01-01'").fetchone() == (
+        2,
+    )
+    infos[0] = InfoKev("CVE-2026-1", True)  # un changement : seule cette CVE avance
+    runner.run_connectors(db, PACKS, httpx.Client())
+    assert db.execute("select cve from cve_infos where maj_le > '2021-01-01'").fetchall() == [
+        ("CVE-2026-1",)
+    ]

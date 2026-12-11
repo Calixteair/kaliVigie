@@ -14,7 +14,7 @@ import psycopg
 
 from kalivigie_worker.articles import insert_article
 from kalivigie_worker.connectors import CONNECTEURS
-from kalivigie_worker.connectors.base import USER_AGENT, Etat, echeance_pour, maintenant
+from kalivigie_worker.connectors.base import USER_AGENT, Etat, InfoKev, echeance_pour, maintenant
 from kalivigie_worker.packs import Pack, SourceDef
 
 log = logging.getLogger(__name__)
@@ -61,6 +61,23 @@ def _ecrire_etat(
     )
 
 
+def _ecrire_kev(conn: psycopg.Connection, infos: list[InfoKev]) -> None:
+    """CVE du catalogue KEV : exploitation active et usage par des rançongiciels.
+
+    Le catalogue entier est relu à chaque passage : une ligne n'est écrite, et `maj_le` n'avance
+    (donc les sujets ne sont réévalués), que si une valeur change.
+    """
+    with conn.cursor() as cur:
+        cur.executemany(
+            "insert into cve_infos (cve, kev, rancongiciel, maj_le) values (%s, true, %s, now())"
+            " on conflict (cve) do update set kev = true, rancongiciel = excluded.rancongiciel,"
+            " maj_le = now()"
+            " where cve_infos.kev is distinct from true"
+            " or cve_infos.rancongiciel is distinct from excluded.rancongiciel",
+            [(info.cve, info.rancongiciel) for info in infos],
+        )
+
+
 def _definitions(packs: list[Pack]) -> dict[str, SourceDef]:
     return {s.url: s for p in packs for s in p.sources if s.connecteur}
 
@@ -85,6 +102,7 @@ def _traiter(
     with conn.transaction():
         for article in resultat.articles:
             compte[insert_article(conn, replace(article, source_id=source_id))] += 1
+        _ecrire_kev(conn, resultat.kev)
         _ecrire_etat(conn, source_id, resultat.depuis or debut, resultat.memoire)
     return compte
 

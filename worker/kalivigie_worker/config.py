@@ -29,6 +29,7 @@ DEFAULT_SEUIL_IMPORTANT = 0.4  # importance minimale d'un sujet « important » 
 DEFAULT_SEUIL_MAJEUR = 0.7
 NIVEAUX_VEILLE = ("tout", "important", "majeur")
 DEFAULT_NIVEAU = "important"  # niveau retenu s'il n'y a aucun utilisateur
+DEFAULT_NVD_BUDGET_S = 180.0  # durée maximale de l'enrichissement NVD d'un passage
 DEFAULT_INTELLIGENCE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'intelligence
 DEFAULT_ANALYSE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'analyse
 # Cosinus bruts des e5 : 0,80 à 0,87 entre textes sans rapport. Sans recentrage, un seuil
@@ -83,6 +84,8 @@ class Config:
     seuil_majeur: float = DEFAULT_SEUIL_MAJEUR
     niveau_par_defaut: str = DEFAULT_NIVEAU
     intelligence_budget_s: float = DEFAULT_INTELLIGENCE_BUDGET_S
+    nvd_api_key: str | None = None  # optionnelle : relève la limite NVD de 5 à 50 requêtes / 30 s
+    nvd_budget_s: float = DEFAULT_NVD_BUDGET_S
     dev: bool = False  # KALIVIGIE_DEV=1 : autorise les commandes destructives (--reinitialiser)
 
     def __repr__(self) -> str:
@@ -272,6 +275,8 @@ def _intelligence(env: Mapping[str, str]) -> dict[str, Any]:
         "intelligence_budget_s": _nombre(
             env, "INTELLIGENCE_BUDGET_SECONDES", DEFAULT_INTELLIGENCE_BUDGET_S, strict=True
         ),
+        "nvd_api_key": _opt(env, "NVD_API_KEY"),
+        "nvd_budget_s": _nombre(env, "NVD_BUDGET_SECONDES", DEFAULT_NVD_BUDGET_S, strict=True),
     }
 
 

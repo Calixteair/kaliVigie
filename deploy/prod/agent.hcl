@@ -52,6 +52,7 @@ MINIFLUX_ADMIN_PASSWORD={{ .Data.data.MINIFLUX_ADMIN_PASSWORD }}
 {{ with secret "secret/data/kalivigie/prod/app" }}
 MINIFLUX_API_KEY={{ or .Data.data.MINIFLUX_API_KEY "" }}
 OPENROUTER_API_KEY={{ or .Data.data.OPENROUTER_API_KEY "" }}
+NVD_API_KEY={{ or .Data.data.NVD_API_KEY "" }}
 NTFY_URL={{ or .Data.data.NTFY_URL "" }}
 NTFY_TOPIC={{ or .Data.data.NTFY_TOPIC "" }}
 SMTP_HOST={{ or .Data.data.SMTP_HOST "" }}

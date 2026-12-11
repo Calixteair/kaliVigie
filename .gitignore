@@ -10,3 +10,5 @@ build/
 data/
 *.egg-info/
 worker/outils/resultats/
+prototype/donnees/
+prototype/captures/

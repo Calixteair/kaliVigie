@@ -136,15 +136,15 @@ def test_cinq_titres_precedents_au_plus(db: psycopg.Connection) -> None:
     assert "Article du sujet : T2" in dernier and "Article du sujet : T1" not in dernier
 
 
-def test_kev_sans_tri_et_urgent(db: psycopg.Connection) -> None:
+def test_kev_sans_tri_et_non_urgent_d_office(db: psycopg.Connection) -> None:
     kev = _source(db, "https://kev.example/k", "cisa_kev")
     sid, _ = _sujet(db, [(kev, "CVE-1 exploitée"), (kev, "CVE-1 ajoutée")])
     client = FauxClient()
     rapport = suivre(db, client, CONFIG, 10)
-    assert (rapport.urgents, rapport.tries, client.messages) == (2, 0, [])
+    assert (rapport.urgents, rapport.tries, client.messages) == (0, 0, [])
     assert _etat(db, sid) == [
-        (True, "nouveau sujet", True),
-        (True, "ajout au catalogue KEV", True),
+        (True, "nouveau sujet", False),
+        (True, "ajout au catalogue KEV", False),
     ]
 
 
@@ -214,7 +214,7 @@ def test_llm_indisponible_ne_bloque_pas_le_reste(db: psycopg.Connection) -> None
     assert [e[0] for e in _etat(db, premier)] == [True, None]
     assert [e[0] for e in _etat(db, autre)] == [True, None]
     assert [e[0] for e in _etat(db, urgent)] == [True, True, None]
-    assert (rapport.replis, rapport.nouveaux, rapport.urgents) == (3, 4, 2)
+    assert (rapport.replis, rapport.nouveaux, rapport.urgents) == (3, 4, 0)
 
 
 def test_sujet_dormant_solde_sans_llm(db: psycopg.Connection) -> None:

@@ -1,4 +1,4 @@
-"""Passage `intelligence` : évolution, fiabilité, synthèse, réévaluation, relecture.
+"""Passage `intelligence` : NVD, évolution, fiabilité, synthèse, réévaluation, relecture.
 
 Un verrou consultatif (distinct de celui de l'analyse) évite deux passages simultanés. Un budget
 de temps borne le passage ; l'arrêt demandé et ce budget sont testés entre les étapes et entre les
@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 import psycopg
 
 from .config import Config
+from .cve import RapportCve, enrichir
 from .db import connect
 from .evolution import RapportEvolution, suivre
 from .fiabilite import RapportEvaluation, evaluer
@@ -43,6 +44,7 @@ class RapportIntelligence:
     ignore: bool = False  # un autre passage tient le verrou
     interrompu: bool = False  # arrêt demandé ou budget de temps épuisé
     erreurs: int = 0  # étapes interrompues par une erreur
+    nvd: RapportCve = field(default_factory=RapportCve)
     evolution: RapportEvolution = field(default_factory=RapportEvolution)
     evaluation: RapportEvaluation = field(default_factory=RapportEvaluation)
     synthese: RapportSynthese = field(default_factory=RapportSynthese)
@@ -94,6 +96,11 @@ def _par_lots[R](total: R, lot: Callable[[int], R], progres: Callable[[R], int],
     return total
 
 
+def _nvd(c: _Contexte, rapport: RapportIntelligence) -> None:
+    """Scores CVSS des CVE des sujets actifs, avant l'évaluation qui s'en sert."""
+    rapport.nvd = enrichir(c.conn, c.config, arret=c.arret)
+
+
 def _evolution(c: _Contexte, rapport: RapportIntelligence) -> None:
     _par_lots(
         rapport.evolution,
@@ -133,6 +140,7 @@ def _relecture(c: _Contexte, rapport: RapportIntelligence) -> None:
 
 
 _ETAPES: tuple[tuple[str, Callable[[_Contexte, RapportIntelligence], None]], ...] = (
+    ("nvd", _nvd),
     ("évolution", _evolution),
     ("évaluation", lambda c, r: _evaluer(c, r.evaluation)),
     ("synthèse", _synthese),

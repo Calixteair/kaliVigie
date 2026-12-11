@@ -95,3 +95,22 @@ def test_to_json_est_une_chaine():
 
 def test_pack_sans_entites_et_texte_vide():
     assert extraire([pack("vide")], "rien", "") == Entites({}, ())
+
+
+def test_cve_refuse_les_chiffres_unicode() -> None:
+    from kalivigie_worker.entites import CVE
+
+    assert CVE.fullmatch("CVE-2026-0001") and CVE.fullmatch("cve-2026-12345")
+    assert not CVE.fullmatch("CVE-2026-٠٠٠١") and not CVE.fullmatch("CVE-２０２６-0001")
+
+
+def test_normaliser_et_motif_mot() -> None:
+    from kalivigie_worker.entites import motif_mot, normaliser
+
+    assert normaliser("  Café  SERVEUR\n") == "cafe serveur"
+    assert motif_mot("Café  Serveur").search(normaliser("le cafe serveur"))
+    assert not motif_mot("go").search("django")
+    assert motif_mot("Go", casse=True).search("Go 1.25") and not motif_mot("Go", casse=True).search(
+        "go"
+    )
+    assert motif_mot("  ") is None

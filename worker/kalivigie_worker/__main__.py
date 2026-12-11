@@ -1,6 +1,6 @@
 """CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | analyse | ...
 
-Suite : intelligence | run."""
+Suite : cve | intelligence | inventaire lister|ajouter|retirer | run."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ from pathlib import Path
 
 import psycopg
 
+from . import inventaire as inv
 from . import migrations
 from .config import Config, ConfigError, load_config, mask_url
 from .connectors.runner import run_connectors
+from .cve import enrichir
 from .db import connect
 from .embeddings import Embedder
 from .entites import Extracteur
@@ -214,6 +216,49 @@ def cmd_intelligence(config: Config, limite: int | None = None) -> int:
     return 1 if rapport.erreurs else 0
 
 
+def cmd_cve(config: Config) -> int:
+    """Scores CVSS (NVD) des CVE des sujets actifs."""
+    with connect(config.database_url) as conn:
+        rapport = enrichir(conn, config)
+    print(rapport)
+    return 1 if rapport.echecs else 0
+
+
+def _action_inventaire(
+    conn: psycopg.Connection, action: str, produit: str | None, alias: Sequence[str] | None
+) -> int:
+    if action == "lister":
+        for p in inv.charger(conn):
+            print(p.nom + (f" (alias : {', '.join(p.alias)})" if p.alias else ""))
+    elif action == "ajouter" and produit:
+        nouveau = inv.ajouter(conn, produit, alias)
+        print(f"{produit} {'ajouté' if nouveau else 'mis à jour'}")
+    elif action == "retirer" and produit:
+        if not inv.retirer(conn, produit):
+            log.error("« %s » n'est pas dans l'inventaire", produit)
+            return 1
+        print(f"{produit} retiré")
+    else:
+        log.error("usage : inventaire lister | ajouter <produit> [--alias a,b] | retirer <produit>")
+        return 2
+    return 0
+
+
+def cmd_inventaire(
+    config: Config, action: str, produit: str | None = None, alias: Sequence[str] | None = None
+) -> int:
+    """Inventaire des produits suivis : lister, ajouter (avec alias) ou retirer un produit.
+
+    `alias` None garde les alias d'un produit déjà présent ; une liste vide les vide.
+    """
+    try:
+        with connect(config.database_url) as conn:
+            return _action_inventaire(conn, action, produit, alias)
+    except ValueError as exc:
+        log.error("%s", exc)
+        return 2
+
+
 def cmd_reinitialiser(config: Config) -> int:
     """Dev seulement : vide les sujets, garde embeddings et entités, remet tout à analyser.
 
@@ -299,6 +344,8 @@ COMMANDS = {
     "connectors": cmd_connectors,
     "analyse": cmd_analyse,
     "intelligence": cmd_intelligence,
+    "cve": cmd_cve,
+    "inventaire": cmd_inventaire,  # prend en plus l'action, le produit et les alias
     "run": cmd_run,
 }
 
@@ -310,15 +357,32 @@ def _valider_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         parser.error("--limite est un entier positif réservé aux commandes analyse et intelligence")
     if (args.reinitialiser or args.oui) and args.command != "analyse":
         parser.error("--reinitialiser et --oui sont réservés à la commande analyse")
+    if args.command != "inventaire" and (args.action or args.produit or args.alias is not None):
+        parser.error("action, produit et --alias sont réservés à la commande inventaire")
+    if args.command == "inventaire" and (
+        args.action not in {"lister", "ajouter", "retirer"}
+        or (args.action == "lister") == bool(args.produit)
+        or (args.alias is not None and args.action != "ajouter")
+    ):
+        parser.error(
+            "usage : inventaire lister | ajouter <produit> [--alias a,b] | retirer <produit>"
+        )
     if args.reinitialiser and not args.oui:
         parser.error("--reinitialiser efface les sujets : confirmer avec --oui")
     if args.oui and not args.reinitialiser:
         parser.error("--oui ne s'utilise qu'avec --reinitialiser")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _creer_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kalivigie_worker")
     parser.add_argument("command", choices=sorted(COMMANDS))
+    parser.add_argument("action", nargs="?", help="inventaire : lister, ajouter ou retirer")
+    parser.add_argument("produit", nargs="?", help="inventaire : produit à ajouter ou retirer")
+    parser.add_argument(
+        "--alias",
+        help="inventaire ajouter : autres noms du produit, séparés par des virgules (absent : "
+        "garde les alias existants ; vide : les supprime)",
+    )
     parser.add_argument(
         "--limite",
         type=int,
@@ -330,6 +394,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--reinitialiser", action="store_true", help="analyse : vide les sujets (dev seulement)"
     )
     parser.add_argument("--oui", action="store_true", help="confirme --reinitialiser")
+    return parser
+
+
+def _executer(args: argparse.Namespace, config: Config) -> int:
+    if args.reinitialiser:
+        return cmd_reinitialiser(config)
+    if args.command == "analyse":
+        return cmd_analyse(config, args.limite)
+    if args.command == "intelligence":
+        return cmd_intelligence(config, args.limite)
+    if args.command == "inventaire":
+        alias = None if args.alias is None else args.alias.split(",")
+        return cmd_inventaire(config, args.action, args.produit, alias)
+    return COMMANDS[args.command](config)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _creer_parser()
     args = parser.parse_args(argv)
     _valider_options(parser, args)
     logging.basicConfig(
@@ -338,13 +420,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         config = load_config()
         logging.getLogger().setLevel(config.log_level)
-        if args.reinitialiser:
-            return cmd_reinitialiser(config)
-        if args.command == "analyse":
-            return cmd_analyse(config, args.limite)
-        if args.command == "intelligence":
-            return cmd_intelligence(config, args.limite)
-        return COMMANDS[args.command](config)
+        return _executer(args, config)
     except ConfigError as exc:
         log.error("configuration : %s", exc)
     except (psycopg.Error, migrations.MigrationError, PackError, MinifluxError) as exc:
