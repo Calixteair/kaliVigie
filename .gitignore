@@ -9,3 +9,4 @@ node_modules/
 build/
 data/
 *.egg-info/
+worker/outils/resultats/

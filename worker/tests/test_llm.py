@@ -118,6 +118,90 @@ def test_requete_openrouter(db: psycopg.Connection) -> None:
     assert requete.headers["authorization"] == f"Bearer {CLE}"
 
 
+def test_max_tokens_par_appel(db: psycopg.Connection) -> None:
+    serveur = Serveur(reponse('{"n": 1}'), reponse('{"n": 1}'))
+    client(db, serveur).appeler_json(APPEL, MESSAGES, valider_ok)
+    long = Appel("resume", "m/modele", max_tokens=1500)
+    client(db, serveur).appeler_json(long, MESSAGES, valider_ok)
+    assert [json.loads(r.content)["max_tokens"] for r in serveur.requetes] == [200, 1500]
+
+
+def test_raisonnement_coupe_sauf_demande(db: psycopg.Connection) -> None:
+    serveur = Serveur(reponse('{"n": 1}'), reponse('{"n": 1}'))
+    client(db, serveur).appeler_json(APPEL, MESSAGES, valider_ok)
+    pense = Appel("t", "m/modele", raisonnement=True)
+    client(db, serveur).appeler_json(pense, MESSAGES, valider_ok)
+    corps = [json.loads(r.content) for r in serveur.requetes]
+    assert corps[0]["reasoning"] == {"enabled": False}
+    assert "reasoning" not in corps[1]
+
+
+def refus_raisonnement() -> httpx.Response:
+    msg = "Reasoning is mandatory for this endpoint and cannot be disabled."
+    return httpx.Response(400, json={"error": {"message": msg}})
+
+
+def test_repli_sans_raisonnement_memorise(db: psycopg.Connection) -> None:
+    serveur = Serveur(refus_raisonnement(), reponse('{"n": 1}'), reponse('{"n": 2}'))
+    c = client(db, serveur)
+    assert c.appeler_json(APPEL, MESSAGES, valider_ok) == 1
+    assert c.appeler_json(APPEL, MESSAGES, valider_ok) == 2
+    corps = [json.loads(r.content) for r in serveur.requetes]
+    assert ["reasoning" in x for x in corps] == [True, False, False]
+    assert [a[5] for a in appels(db)] == ["ok", "ok"]  # le 400 n'est pas un échec journalisé
+    assert c._echecs == 0 and not c.ferme
+
+
+def test_repli_ne_compte_pas_dans_le_coupe_circuit(db: psycopg.Connection) -> None:
+    serveur = Serveur(refus_raisonnement(), 500, 500, 500)
+    c = client(db, serveur)
+    with pytest.raises(LlmError):
+        c.appeler_json(APPEL, MESSAGES, valider_ok)
+    assert c._echecs == 1 and not c.ferme
+
+
+def test_pas_de_repli_si_raisonnement_impose_ou_coupe(db: psycopg.Connection) -> None:
+    for valeur in (True, False):
+        serveur = Serveur(refus_raisonnement())
+        appel = Appel("t", "m/modele", raisonnement=valeur)
+        with pytest.raises(LlmError, match="HTTP 400"):
+            client(db, serveur).appeler_json(appel, MESSAGES, valider_ok)
+        assert len(serveur.requetes) == 1
+
+
+def test_400_sans_rapport_avec_le_raisonnement(db: psycopg.Connection) -> None:
+    serveur = Serveur(400)
+    with pytest.raises(LlmError, match="HTTP 400"):
+        client(db, serveur).appeler_json(APPEL, MESSAGES, valider_ok)
+    assert len(serveur.requetes) == 1
+
+
+@pytest.mark.parametrize("n", [0, -1, 4001])
+def test_max_tokens_hors_bornes(n: int) -> None:
+    with pytest.raises(ValueError, match="max_tokens"):
+        Appel("t", "m/modele", max_tokens=n)
+
+
+def test_cout_par_appel_et_cumul(db: psycopg.Connection) -> None:
+    serveur = Serveur(
+        reponse("pas du json", 0.001), reponse('{"n": 1}', 0.002), reponse('{"n": 1}')
+    )
+    c = client(db, serveur)
+    c.appeler_json(APPEL, MESSAGES, valider_ok)
+    assert c.dernier_cout == pytest.approx(0.003)  # relance comprise
+    c.appeler_json(APPEL, MESSAGES, valider_ok)
+    assert c.dernier_cout == pytest.approx(0.0002)
+    assert c.cumul_usd == pytest.approx(0.0032)
+
+
+def test_cout_d_un_appel_en_echec(db: psycopg.Connection) -> None:
+    serveur = Serveur(reponse("x", 0.001), reponse("y", 0.002))
+    c = client(db, serveur)
+    with pytest.raises(JsonInvalide):
+        c.appeler_json(APPEL, MESSAGES, valider_ok)
+    assert c.dernier_cout == pytest.approx(0.003)
+
+
 def test_json_invalide_puis_relance(db: psycopg.Connection) -> None:
     serveur = Serveur(reponse("pas du json"), reponse('```json\n{"n": 7}\n```'))
     assert client(db, serveur).appeler_json(APPEL, MESSAGES, valider_ok) == 7
@@ -401,3 +485,17 @@ def test_la_cle_ne_fuit_pas_dans_l_exception_ni_le_journal(
 
 def test_la_cle_ne_fuit_pas_dans_repr(db: psycopg.Connection) -> None:
     assert CLE not in repr(client(db, Serveur()))
+
+
+def test_dernier_objet_json_retenu_apres_un_brouillon() -> None:
+    from kalivigie_worker.llm import _extraire_json
+
+    brut = '{"choix": 1, "raison": "brouillon"}\n{"choix": 2, "raison": "final"}'
+    assert _extraire_json(brut) == {"choix": 2, "raison": "final"}
+
+
+def test_texte_sans_objet_json_reste_illisible() -> None:
+    from kalivigie_worker.llm import _extraire_json
+
+    with pytest.raises(ValueError):
+        _extraire_json("pas de JSON ici { ni là")

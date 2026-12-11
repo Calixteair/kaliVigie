@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import secrets
-import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from .config import DEFAULT_MODELE_JUGE
 from .llm import Appel, LlmClient
+from .textes_llm import bloc, bloc_article, ligne, nouveau_jeton
+from .textes_llm import construire_messages as _messages
 
 __all__ = [
     "CONSIGNE",
@@ -28,17 +28,6 @@ MAX_CANDIDATS = 3  # sujets candidats soumis au juge
 MAX_RECENTS = 3  # titres d'articles récents montrés par candidat
 MAX_EXTRAIT = 500  # caractères du contenu de l'article montrés au juge
 LONGUEUR_TITRE = 200
-_JETON = "@@JETON@@"
-# Chevrons autres que < et > : NFKC ramène la pleine chasse à < et >, le reste est traduit ici.
-_CHEVRONS = dict.fromkeys(
-    map(
-        ord,
-        "<>\u2039\u203a\u2329\u232a\u27e8\u27e9\u276c\u276d\u276e\u276f\u2770\u2771"
-        "\u3008\u3009\u300a\u300b\ufe64\ufe65\u226a\u226b\u29fc\u29fd\u2985\u2986",
-    ),
-    " ",
-)
-
 CONSIGNE = """\
 Tu aides à regrouper des articles de veille en sujets. Un sujet rassemble les articles qui \
 rapportent le MÊME FAIT ou le MÊME ÉVÉNEMENT PRÉCIS (même incident, même annonce, même décision, \
@@ -78,28 +67,10 @@ class CandidatJuge:
     recents: tuple[str, ...]  # titres des articles les plus récents du sujet
 
 
-def _nettoyer(texte: str, longueur: int) -> str:
-    """Texte sur une ligne, sans chevrons, caractères de contrôle ni caractères bidi.
-
-    Il ne peut ni refermer un délimiteur ni cacher du texte par inversion d'affichage.
-    """
-    normal = unicodedata.normalize("NFKC", texte).translate(_CHEVRONS)
-    # Cc : contrôles ; Cf : bidi (U+202A-202E, U+2066-2069), invisibles ; Zl/Zp : séparateurs.
-    visible = "".join(
-        " " if unicodedata.category(c) in {"Cc", "Cf", "Zl", "Zp"} else c for c in normal
-    )
-    return " ".join(visible.split())[:longueur]
-
-
 def _bloc_candidat(numero: int, cand: CandidatJuge, jeton: str) -> str:
-    lignes = [f"Titre du sujet : {_nettoyer(cand.titre, LONGUEUR_TITRE)}"]
-    for titre in cand.recents[:MAX_RECENTS]:
-        lignes.append(f"Article récent : {_nettoyer(titre, LONGUEUR_TITRE)}")
-    return (
-        f"<<<SUJET-{numero}-{jeton}>>>\n"
-        + "\n".join(lignes)
-        + f"\n<<<FIN-SUJET-{numero}-{jeton}>>>"
-    )
+    lignes = [ligne("Titre du sujet", cand.titre, LONGUEUR_TITRE)]
+    lignes += [ligne("Article récent", t, LONGUEUR_TITRE) for t in cand.recents[:MAX_RECENTS]]
+    return bloc(f"SUJET-{numero}", jeton, lignes)
 
 
 def construire_messages(
@@ -110,19 +81,11 @@ def construire_messages(
     Les délimiteurs portent un jeton aléatoire propre à l'appel (`jeton` ne sert qu'aux tests) :
     une page ne peut pas le deviner pour refermer son bloc.
     """
-    jeton = jeton or secrets.token_hex(8)
-    bloc_article = (
-        f"<<<ARTICLE-{jeton}>>>\n"
-        f"Titre : {_nettoyer(article.titre, LONGUEUR_TITRE)}\n"
-        f"Début : {_nettoyer(article.debut, MAX_EXTRAIT)}\n"
-        f"<<<FIN-ARTICLE-{jeton}>>>"
-    )
+    jeton = nouveau_jeton(jeton)
     blocs = [_bloc_candidat(i, c, jeton) for i, c in enumerate(candidats[:MAX_CANDIDATS], start=1)]
     question = "Cet article parle-t-il du même fait précis qu'un de ces sujets ?"
-    return [
-        {"role": "system", "content": CONSIGNE.replace(_JETON, jeton)},
-        {"role": "user", "content": "\n\n".join([bloc_article, *blocs, question])},
-    ]
+    bloc_a = bloc_article(jeton, article.titre, article.debut, LONGUEUR_TITRE, MAX_EXTRAIT)
+    return _messages(CONSIGNE, jeton, [bloc_a, *blocs, question])
 
 
 def _valider(nb_candidats: int) -> Callable[[Any], int | None]:
@@ -144,11 +107,12 @@ def juger(
     article: ArticleJuge,
     candidats: Sequence[CandidatJuge],
     modele: str = DEFAULT_MODELE_JUGE,
+    raisonnement: bool | None = None,
 ) -> int | None:
     """Position (0 à 2) du candidat qui traite du même fait, ou None si aucun.
 
     Lève `LlmError` (dont `BudgetDepasse`) quand le LLM ne peut pas répondre.
     """
     retenus = candidats[:MAX_CANDIDATS]
-    appel = Appel(TACHE, modele, article_id=article.id)
+    appel = Appel(TACHE, modele, article_id=article.id, raisonnement=raisonnement)
     return client.appeler_json(appel, construire_messages(article, retenus), _valider(len(retenus)))

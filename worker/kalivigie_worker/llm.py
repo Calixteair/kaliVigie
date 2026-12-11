@@ -12,6 +12,7 @@ import json
 import logging
 import math
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -30,6 +31,7 @@ STATUTS_RELANCE = frozenset({429, 500, 502, 503, 504})
 STATUTS_FATALS = frozenset({401, 402})  # clé refusée ou crédits épuisés : inutile d'insister
 ECHECS_MAX = 3  # échecs consécutifs (appels, relances comprises) avant fermeture du client
 MAX_TOKENS = 200
+MAX_TOKENS_LIMITE = 4_000  # borne haute de `Appel.max_tokens`
 MAX_CORPS = 1_000_000  # octets de réponse lus au plus
 MAX_CONTENU = 20_000  # caractères du contenu du modèle analysés au plus
 MAX_JETONS = 10_000_000  # au-delà, un compteur de jetons est jugé aberrant
@@ -82,6 +84,14 @@ class Appel:
     modele: str
     article_id: int | None = None
     sujet_id: int | None = None
+    max_tokens: int = MAX_TOKENS  # sortie maximale demandée (un résumé en veut davantage)
+    # None (auto) : raisonnement coupé, avec repli sans le champ si le modèle le refuse (400) ;
+    # False : coupé, sans repli ; True : laissé au modèle (Sonnet 5.5 l'impose).
+    raisonnement: bool | None = None
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.max_tokens <= MAX_TOKENS_LIMITE:
+            raise ValueError(f"max_tokens doit être entre 1 et {MAX_TOKENS_LIMITE}")
 
 
 def _extraire_json(texte: str) -> Any:
@@ -93,8 +103,25 @@ def _extraire_json(texte: str) -> Any:
         brut = m.group(1)
     try:
         return json.loads(brut)
+    except json.JSONDecodeError:
+        return _dernier_objet(brut)
     except RecursionError:  # imbrication démesurée
         raise ValueError("JSON trop imbriqué") from None
+
+
+def _dernier_objet(brut: str) -> Any:
+    """Dernier objet JSON complet d'une réponse qui en contient plusieurs (brouillon puis
+    réponse finale d'un modèle qui raisonne) ; ValueError s'il n'y en a aucun."""
+    decodeur, dernier, pos = json.JSONDecoder(), None, brut.find("{")
+    while pos != -1:
+        try:
+            dernier, fin = decodeur.raw_decode(brut, pos)
+        except (json.JSONDecodeError, RecursionError):
+            fin = pos + 1
+        pos = brut.find("{", fin)
+    if dernier is None:
+        raise ValueError("aucun objet JSON lisible dans la réponse")
+    return dernier
 
 
 def _ms(debut: float) -> int:
@@ -191,6 +218,10 @@ class LlmClient:
         self._sleep = sleep
         self._raison_fermeture: str | None = None
         self._echecs = 0
+        self._sans_raisonnement: set[str] = set()  # modèles qui refusent `reasoning` coupé
+        self._verrou = threading.Lock()
+        self._cumul = 0.0
+        self._local = threading.local()
 
     def __repr__(self) -> str:
         return f"LlmClient(actif={self.actif})"
@@ -224,6 +255,16 @@ class LlmClient:
             self._raison_fermeture = f"{raison} : appels suivants annulés"
             log.warning("LLM désactivé jusqu'au prochain démarrage : %s", self._raison_fermeture)
 
+    @property
+    def cumul_usd(self) -> float:
+        """Coût journalisé par ce client depuis sa création (échecs facturés compris)."""
+        return self._cumul
+
+    @property
+    def dernier_cout(self) -> float:
+        """Coût du dernier `appeler_json` de ce fil, relance et échec compris (même s'il a levé)."""
+        return getattr(self._local, "cout", 0.0)
+
     def depense_du_mois(self) -> float:
         row = self._conn.execute(
             "select coalesce(sum(cout_usd), 0) from llm_calls "
@@ -236,8 +277,10 @@ class LlmClient:
     ) -> T:
         """Réponse JSON validée par `valider` (qui lève ValueError si le contenu ne convient pas).
 
-        Une seule relance si le JSON est invalide ; `JsonInvalide` ensuite.
+        Une seule relance si le JSON est invalide ; `JsonInvalide` ensuite. Le coût de l'appel,
+        qu'il réussisse ou non, est lu ensuite dans `dernier_cout`.
         """
+        self._local.cout = 0.0
         for essai in range(2):
             rep = self._envoyer(appel, messages)
             try:
@@ -275,16 +318,34 @@ class LlmClient:
         if self._echecs >= ECHECS_MAX:
             self._fermer(f"{self._echecs} échecs consécutifs (dernier : {erreur})")
 
-    def _corps(self, modele: str, messages: list[dict[str, str]]) -> dict[str, Any]:
+    def _corps(self, appel: Appel, messages: list[dict[str, str]]) -> dict[str, Any]:
         return {
-            "model": modele,
+            "model": appel.modele,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": appel.max_tokens,
             "response_format": {"type": "json_object"},
+            **({"reasoning": {"enabled": False}} if self._couper(appel) else {}),
             "provider": {"data_collection": "deny"},
             "usage": {"include": True},
         }
+
+    def _couper(self, appel: Appel) -> bool:
+        """Vrai si la requête doit porter `reasoning: {enabled: false}`."""
+        if appel.raisonnement is True:
+            return False
+        return appel.raisonnement is False or appel.modele not in self._sans_raisonnement
+
+    def _replier(self, appel: Appel, corps: dict[str, Any], statut: int, erreur: str) -> bool:
+        """Retire `reasoning` du corps après un 400 qui le refuse (auto) ; mémorise le modèle."""
+        if statut != 400 or appel.raisonnement is not None or "reasoning" not in corps:
+            return False
+        if "reasoning" not in erreur.lower():
+            return False
+        del corps["reasoning"]
+        self._sans_raisonnement.add(appel.modele)
+        log.info("%s : raisonnement obligatoire, appels suivants sans le couper", appel.modele)
+        return True
 
     def _requete(self, corps: dict[str, Any]) -> tuple[int, str | None, bytes]:
         """Statut, `Retry-After` et corps (lu sur `MAX_CORPS` octets plus un, pour le détecter)."""
@@ -298,7 +359,11 @@ class LlmClient:
             return rep.status_code, rep.headers.get("Retry-After"), bytes(lu)
 
     def _poster(self, appel: Appel, messages: list[dict[str, str]]) -> Reponse:
-        corps = self._corps(appel.modele, messages)
+        return self._poster_corps(appel, messages, self._corps(appel, messages))
+
+    def _poster_corps(
+        self, appel: Appel, messages: list[dict[str, str]], corps: dict[str, Any]
+    ) -> Reponse:
         erreur, journalise = "échec", False
         for tentative in range(TENTATIVES_HTTP):
             debut = time.monotonic()
@@ -315,6 +380,8 @@ class LlmClient:
                 if 200 <= statut < 300:
                     return self._decoder(appel, messages, lu, debut)
                 erreur = _message_erreur(statut, lu, self._cle)
+                if self._replier(appel, corps, statut, erreur):
+                    return self._poster_corps(appel, messages, corps)
                 self._verifier_statut(statut, erreur)
             if tentative + 1 < TENTATIVES_HTTP:
                 self._sleep(self._delai(tentative, attente))
@@ -343,7 +410,7 @@ class LlmClient:
     ) -> None:
         """Échec qui a pu être facturé sans que l'API le dise : prompt + sortie maximale."""
         entree = _jetons(_caracteres(messages))
-        rep = Reponse("", entree, MAX_TOKENS, _cout(entree, MAX_TOKENS), _ms(debut))
+        rep = Reponse("", entree, appel.max_tokens, _cout(entree, appel.max_tokens), _ms(debut))
         self._journaliser(appel, rep, statut, erreur)
 
     def _verifier_statut(self, statut: int, erreur: str) -> None:
@@ -367,6 +434,9 @@ class LlmClient:
 
     def _journaliser(self, appel: Appel, rep: Reponse, statut: str, erreur: str | None) -> None:
         message = None if erreur is None else _masquer(erreur, self._cle)[:200]
+        with self._verrou:
+            self._cumul += rep.cout_usd
+        self._local.cout = self.dernier_cout + rep.cout_usd
         self._conn.execute(
             "insert into llm_calls (tache, modele, tokens_entree, tokens_sortie, cout_usd, "
             "latence_ms, statut, erreur, sujet_id, article_id) "

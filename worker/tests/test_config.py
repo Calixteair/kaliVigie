@@ -2,7 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from kalivigie_worker.config import ConfigError, load_config, mask_url
+from kalivigie_worker.config import (
+    DEFAULT_MODELE_FIDELITE,
+    DEFAULT_MODELE_RESUME,
+    DEFAULT_MODELE_TRI,
+    ConfigError,
+    load_config,
+    mask_url,
+)
 
 
 def test_database_url_obligatoire() -> None:
@@ -129,6 +136,44 @@ def test_llm_defauts_et_surcharge() -> None:
     )
     assert (cfg.seuil_candidat, cfg.seuil_auto) == (0.4, 0.9)
     assert (cfg.llm_modele_juge, cfg.llm_budget_mensuel_usd) == ("a/b", 0.5)
+
+
+def test_modeles_resume_et_tri() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert cfg.llm_modele_resume == DEFAULT_MODELE_RESUME
+    assert cfg.llm_modele_tri == DEFAULT_MODELE_TRI
+    cfg = load_config({"DATABASE_URL": "x", "LLM_MODELE_RESUME": "a/r", "LLM_MODELE_TRI": " b/t "})
+    assert (cfg.llm_modele_resume, cfg.llm_modele_tri) == ("a/r", "b/t")
+    vide = load_config({"DATABASE_URL": "x", "LLM_MODELE_RESUME": "  "})
+    assert vide.llm_modele_resume == DEFAULT_MODELE_RESUME
+
+
+def test_modele_fidelite() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert cfg.llm_modele_fidelite == DEFAULT_MODELE_FIDELITE == "anthropic/claude-sonnet-5.5"
+    cfg = load_config({"DATABASE_URL": "x", "LLM_MODELE_FIDELITE": " a/f "})
+    assert cfg.llm_modele_fidelite == "a/f"
+    assert load_config({"DATABASE_URL": "x", "LLM_MODELE_FIDELITE": " "}).llm_modele_fidelite == (
+        DEFAULT_MODELE_FIDELITE
+    )
+
+
+def test_raisonnement_par_tache() -> None:
+    cfg = load_config({"DATABASE_URL": "x"})
+    assert (cfg.llm_raisonnement_resume, cfg.llm_raisonnement_tri) == (None, None)
+    assert cfg.llm_raisonnement_juge is None
+    cfg = load_config(
+        {
+            "DATABASE_URL": "x",
+            "LLM_RAISONNEMENT_RESUME": "oui",
+            "LLM_RAISONNEMENT_TRI": "NON",
+            "LLM_RAISONNEMENT_JUGE": "auto",
+        }
+    )
+    assert (cfg.llm_raisonnement_resume, cfg.llm_raisonnement_tri) == (True, False)
+    assert cfg.llm_raisonnement_juge is None
+    with pytest.raises(ConfigError, match="LLM_RAISONNEMENT_TRI"):
+        load_config({"DATABASE_URL": "x", "LLM_RAISONNEMENT_TRI": "peut-être"})
 
 
 @pytest.mark.parametrize(

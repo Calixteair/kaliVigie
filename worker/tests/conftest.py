@@ -6,7 +6,10 @@ from pathlib import Path
 import psycopg
 import pytest
 
+from kalivigie_worker import migrations
 from kalivigie_worker.db import connect
+
+MIGRATIONS = Path(__file__).resolve().parents[2] / "db" / "migrations"
 
 
 @pytest.fixture
@@ -35,3 +38,13 @@ def mig_dir(tmp_path: Path) -> Path:
     (d / "0001_a.sql").write_text("create table a (id int);\ninsert into a values (1);")
     (d / "notes.txt").write_text("ignoré")
     return d
+
+
+@pytest.fixture
+def db(conn: psycopg.Connection) -> Iterator[psycopg.Connection]:
+    """Schéma jetable avec les vraies migrations et l'extension vector."""
+    schema = conn.execute("select current_schema()").fetchone()[0]  # type: ignore[index]
+    conn.execute("create extension if not exists vector schema public")
+    conn.execute(f"set search_path = {schema}, public")
+    migrations.migrate(conn, MIGRATIONS)
+    yield conn

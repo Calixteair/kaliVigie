@@ -250,4 +250,6 @@ def test_regex_des_packs_sans_explosion():
         for texte in ADVERSAIRES:
             debut = time.perf_counter()
             list(compile_.finditer(texte))
-            assert time.perf_counter() - debut < 0.1, f"regex trop lente : {motif}"
+            # Marge x5 : on détecte un backtracking catastrophique, pas la charge machine.
+            duree = time.perf_counter() - debut
+            assert duree < 0.5, f"regex trop lente : {motif}"

@@ -15,6 +15,12 @@ DEFAULT_SEUIL = 0.72  # cosinus recentré sur le corpus, voir docs/p2-reglage.md
 DEFAULT_SEUIL_CANDIDAT = 0.5  # sous ce cosinus, un sujet n'est pas soumis au juge LLM
 DEFAULT_SEUIL_AUTO = 1.0  # au-dessus, rattachement sans juge ; 1.0 = raccourci désactivé
 DEFAULT_MODELE_JUGE = "mistralai/mistral-small-2603"
+# Juge de fidélité des résumés, figé par le banc des juges (docs/p3-banc.md). Même famille que le
+# résumeur (Anthropic) : biais possible, mais Mistral Small laissait passer 22 % des infidèles.
+DEFAULT_MODELE_FIDELITE = "anthropic/claude-sonnet-5.5"
+# Figés par le banc d'essai de P3 (docs/p3-banc.md).
+DEFAULT_MODELE_RESUME = "anthropic/claude-haiku-5.5"
+DEFAULT_MODELE_TRI = "anthropic/claude-haiku-5.5"
 DEFAULT_BUDGET_MENSUEL_USD = 10.0
 DEFAULT_ANALYSE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'analyse
 # Cosinus bruts des e5 : 0,80 à 0,87 entre textes sans rapport. Sans recentrage, un seuil
@@ -55,6 +61,13 @@ class Config:
     seuil_auto: float = DEFAULT_SEUIL_AUTO
     juge_entites: bool = True
     llm_modele_juge: str = DEFAULT_MODELE_JUGE
+    llm_modele_resume: str = DEFAULT_MODELE_RESUME
+    llm_modele_fidelite: str = DEFAULT_MODELE_FIDELITE
+    llm_modele_tri: str = DEFAULT_MODELE_TRI
+    # Raisonnement par tâche : None = auto (coupé, repli si le modèle le refuse), True, False.
+    llm_raisonnement_resume: bool | None = None
+    llm_raisonnement_tri: bool | None = None
+    llm_raisonnement_juge: bool | None = None
     llm_budget_mensuel_usd: float = DEFAULT_BUDGET_MENSUEL_USD
     analyse_budget_s: float = DEFAULT_ANALYSE_BUDGET_S
     dev: bool = False  # KALIVIGIE_DEV=1 : autorise les commandes destructives (--reinitialiser)
@@ -151,6 +164,15 @@ def _booleen(env: Mapping[str, str], key: str, defaut: bool) -> bool:
     return raw.lower() in {"1", "true"}
 
 
+def _raisonnement(env: Mapping[str, str], key: str) -> bool | None:
+    """`auto` (défaut) : None ; `oui` : True (le modèle raisonne) ; `non` : False (coupé)."""
+    raw = (_opt(env, key) or "auto").lower()
+    valeurs = {"auto": None, "oui": True, "non": False}
+    if raw not in valeurs:
+        raise ConfigError(f"{key} doit valoir auto, oui ou non")
+    return valeurs[raw]
+
+
 def _migrations_dir(env: Mapping[str, str]) -> Path:
     raw = _opt(env, "MIGRATIONS_DIR")
     return Path(raw) if raw else _ROOT / "db" / "migrations"
@@ -194,6 +216,12 @@ def _llm(env: Mapping[str, str]) -> dict[str, Any]:
     return {
         "openrouter_api_key": _opt(env, "OPENROUTER_API_KEY"),
         "llm_modele_juge": _opt(env, "LLM_MODELE_JUGE") or DEFAULT_MODELE_JUGE,
+        "llm_modele_resume": _opt(env, "LLM_MODELE_RESUME") or DEFAULT_MODELE_RESUME,
+        "llm_modele_fidelite": _opt(env, "LLM_MODELE_FIDELITE") or DEFAULT_MODELE_FIDELITE,
+        "llm_modele_tri": _opt(env, "LLM_MODELE_TRI") or DEFAULT_MODELE_TRI,
+        "llm_raisonnement_resume": _raisonnement(env, "LLM_RAISONNEMENT_RESUME"),
+        "llm_raisonnement_tri": _raisonnement(env, "LLM_RAISONNEMENT_TRI"),
+        "llm_raisonnement_juge": _raisonnement(env, "LLM_RAISONNEMENT_JUGE"),
         "llm_budget_mensuel_usd": budget,
     }
 

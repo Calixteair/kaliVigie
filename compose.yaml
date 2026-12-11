@@ -90,6 +90,12 @@ services:
       SEUIL_AUTO: ${SEUIL_AUTO:-1.0}
       JUGE_ENTITES: ${JUGE_ENTITES:-1}
       LLM_MODELE_JUGE: ${LLM_MODELE_JUGE:-mistralai/mistral-small-2603}
+      LLM_MODELE_RESUME: ${LLM_MODELE_RESUME:-anthropic/claude-haiku-5.5}
+      LLM_MODELE_FIDELITE: ${LLM_MODELE_FIDELITE:-anthropic/claude-sonnet-5.5}
+      LLM_MODELE_TRI: ${LLM_MODELE_TRI:-anthropic/claude-haiku-5.5}
+      LLM_RAISONNEMENT_RESUME: ${LLM_RAISONNEMENT_RESUME:-auto}
+      LLM_RAISONNEMENT_TRI: ${LLM_RAISONNEMENT_TRI:-auto}
+      LLM_RAISONNEMENT_JUGE: ${LLM_RAISONNEMENT_JUGE:-auto}
       LLM_BUDGET_MENSUEL_USD: ${LLM_BUDGET_MENSUEL_USD:-10}
       # Durée maximale d'un passage planifié de l'analyse, en secondes
       ANALYSE_BUDGET_SECONDES: ${ANALYSE_BUDGET_SECONDES:-600}

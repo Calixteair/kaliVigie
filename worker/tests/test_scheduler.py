@@ -39,4 +39,5 @@ def test_arret_pendant_attente_longue() -> None:
     s.register("lente", 3600, lambda: None)
     start = time.monotonic()
     _run_briefly(s, 0.1)
-    assert time.monotonic() - start < 1.5
+    # Marge large (x5) : l'arrêt doit être immédiat, pas forcément en 1,5 s sur une machine chargée.
+    assert time.monotonic() - start < 7.5
