@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <title>kaliVigie</title>
+  <link rel="preload" href="polices/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="lien-evitement" href="#app">Aller aux sujets</a>
+
+  <header class="barre">
+    <span class="marque"><span class="marque-lampe" aria-hidden="true"></span>kaliVigie</span>
+    <button class="recherche-champ" data-act="recherche" type="button" aria-label="Rechercher (touche /)"><svg class="icone" aria-hidden="true"><use href="#i-loupe"/></svg><span class="rc-texte">Rechercher</span><span class="touche">/</span></button>
+    <nav class="nav" aria-label="Principal">
+      <a class="nav-lien" href="#flux" data-vue="flux">Flux</a>
+      <a class="nav-lien" href="#reglages" data-vue="reglages">Réglages</a>
+    </nav>
+    <button class="demo-bouton" popovertarget="demo" type="button">Démo</button>
+  </header>
+
+  <div class="coque" id="coque">
+    <nav id="lateral" class="lateral" aria-label="Navigation"></nav>
+    <main id="app" tabindex="-1"></main>
+    <aside id="detail" class="detail" aria-label="Détail du sujet" tabindex="-1"></aside>
+  </div>
+  <div id="recherche" class="recherche" role="dialog" aria-modal="false" aria-label="Recherche rapide" hidden></div>
+  <div id="menu-vues" class="menu-vues" popover aria-label="Vues enregistrées"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="demo" class="demo" popover aria-label="Menu de démonstration"></div>
+
+  <!-- Formes de fiabilité : rond (fiable), losange (à confirmer), triangle (fragile), rond pointillé (non évaluée) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="f-ok" viewBox="0 0 16 16"><circle class="fiab-forme" cx="8" cy="8" r="7"/><path class="fiab-glyphe" d="M4.8 8.2l2.3 2.3 4.2-4.6"/></symbol>
+    <symbol id="f-warn" viewBox="0 0 16 16"><path class="fiab-forme" d="M8 .8l7.2 7.2L8 15.2.8 8z"/><path class="fiab-glyphe" d="M5.4 8h5.2"/></symbol>
+    <symbol id="f-bad" viewBox="0 0 16 16"><path class="fiab-forme" d="M8 1.2l7.4 13H.6z" stroke-linejoin="round" stroke="currentColor" stroke-width="1"/><path class="fiab-glyphe" d="M8 6v4M8 12v.01"/></symbol>
+    <symbol id="f-nd" viewBox="0 0 16 16"><circle class="nd-forme" cx="8" cy="8" r="6.8"/><path class="nd-glyphe" d="M6.2 6.4c.2-1.2 1-1.7 1.9-1.7 1 0 1.8.6 1.8 1.6 0 1.5-1.9 1.4-1.9 3M8 11.6v.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-horloge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-masquer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-fermer" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-haut" viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></symbol>
+    <symbol id="i-bas" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-externe" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V7a1 1 0 011-1h4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></symbol>
+    <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-filtres" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-vues" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z"/></symbol>
+    <symbol id="i-crayon" viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></symbol>
+    <symbol id="i-corbeille" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-drapeau" viewBox="0 0 24 24"><path d="M6 20V4M6 5h11l-2.5 4L17 13H6"/></symbol>
+  </svg>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

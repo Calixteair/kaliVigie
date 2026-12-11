@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T23:56:35.121Z",
+  "title": "Design System: kaliVigie",
+  "extensions": {
+    "colorMeta": {
+      "papier-chaud": {
+        "role": "neutral",
+        "displayName": "Papier chaud",
+        "canonical": "oklch(0.972 0.009 85)",
+        "tonalRamp": [
+          "oklch(0.2 0.009 85)",
+          "oklch(0.32 0.009 85)",
+          "oklch(0.44 0.009 85)",
+          "oklch(0.56 0.009 85)",
+          "oklch(0.68 0.009 85)",
+          "oklch(0.8 0.009 85)",
+          "oklch(0.9 0.009 85)",
+          "oklch(0.96 0.009 85)"
+        ]
+      },
+      "nuit-tiede": {
+        "role": "neutral",
+        "displayName": "Nuit tiède",
+        "canonical": "oklch(0.185 0.010 70)",
+        "tonalRamp": [
+          "oklch(0.2 0.01 70)",
+          "oklch(0.32 0.01 70)",
+          "oklch(0.44 0.01 70)",
+          "oklch(0.56 0.01 70)",
+          "oklch(0.68 0.01 70)",
+          "oklch(0.8 0.01 70)",
+          "oklch(0.9 0.01 70)",
+          "oklch(0.96 0.01 70)"
+        ]
+      },
+      "encre-clair": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "oklch(0.25 0.012 70)",
+        "tonalRamp": [
+          "oklch(0.2 0.012 70)",
+          "oklch(0.32 0.012 70)",
+          "oklch(0.44 0.012 70)",
+          "oklch(0.56 0.012 70)",
+          "oklch(0.68 0.012 70)",
+          "oklch(0.8 0.012 70)",
+          "oklch(0.9 0.012 70)",
+          "oklch(0.96 0.012 70)"
+        ]
+      },
+      "ocre-lampe-clair": {
+        "role": "primary",
+        "displayName": "Ocre de la lampe",
+        "canonical": "oklch(0.72 0.135 86)",
+        "tonalRamp": [
+          "oklch(0.2 0.12 86)",
+          "oklch(0.32 0.12 86)",
+          "oklch(0.44 0.12 86)",
+          "oklch(0.56 0.12 86)",
+          "oklch(0.68 0.12 86)",
+          "oklch(0.8 0.12 86)",
+          "oklch(0.9 0.12 86)",
+          "oklch(0.96 0.12 86)"
+        ]
+      },
+      "ocre-texte-clair": {
+        "role": "primary",
+        "displayName": "Ocre de lecture",
+        "canonical": "oklch(0.49 0.10 85)",
+        "tonalRamp": [
+          "oklch(0.2 0.1 85)",
+          "oklch(0.32 0.1 85)",
+          "oklch(0.44 0.1 85)",
+          "oklch(0.56 0.1 85)",
+          "oklch(0.68 0.1 85)",
+          "oklch(0.8 0.1 85)",
+          "oklch(0.9 0.1 85)",
+          "oklch(0.96 0.1 85)"
+        ]
+      },
+      "fiable-clair": {
+        "role": "semantic",
+        "displayName": "Fiable",
+        "canonical": "oklch(0.45 0.09 152)",
+        "tonalRamp": [
+          "oklch(0.2 0.09 152)",
+          "oklch(0.32 0.09 152)",
+          "oklch(0.44 0.09 152)",
+          "oklch(0.56 0.09 152)",
+          "oklch(0.68 0.09 152)",
+          "oklch(0.8 0.09 152)",
+          "oklch(0.9 0.09 152)",
+          "oklch(0.96 0.09 152)"
+        ]
+      },
+      "a-confirmer-clair": {
+        "role": "semantic",
+        "displayName": "À confirmer",
+        "canonical": "oklch(0.50 0.13 42)",
+        "tonalRamp": [
+          "oklch(0.2 0.12 42)",
+          "oklch(0.32 0.12 42)",
+          "oklch(0.44 0.12 42)",
+          "oklch(0.56 0.12 42)",
+          "oklch(0.68 0.12 42)",
+          "oklch(0.8 0.12 42)",
+          "oklch(0.9 0.12 42)",
+          "oklch(0.96 0.12 42)"
+        ]
+      },
+      "fragile-clair": {
+        "role": "semantic",
+        "displayName": "Fragile",
+        "canonical": "oklch(0.47 0.135 12)",
+        "tonalRamp": [
+          "oklch(0.2 0.12 12)",
+          "oklch(0.32 0.12 12)",
+          "oklch(0.44 0.12 12)",
+          "oklch(0.56 0.12 12)",
+          "oklch(0.68 0.12 12)",
+          "oklch(0.8 0.12 12)",
+          "oklch(0.9 0.12 12)",
+          "oklch(0.96 0.12 12)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titre du détail, des états et des réglages."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Titre de sujet dans la ligne."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Résumé, 68 caractères au plus par ligne."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Source, date, domaine, raisons, titres de groupe."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Touches du clavier, mentions annexes."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Identifiants et citations courtes uniquement."
+      }
+    },
+    "shadows": [
+      {
+        "name": "detail-recouvrant",
+        "value": "-12px 0 32px -20px oklch(0.2 0.02 70 / 0.35)",
+        "purpose": "Détail qui recouvre la liste, de 761 à 1023 px seulement."
+      },
+      {
+        "name": "recherche",
+        "value": "0 16px 40px -20px oklch(0.2 0.02 70 / 0.55)",
+        "purpose": "Recherche rapide flottante."
+      },
+      {
+        "name": "menu",
+        "value": "0 12px 32px -16px oklch(0.2 0.02 70 / 0.5)",
+        "purpose": "Menus et popovers (vues, démo)."
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 24px -12px oklch(0.2 0.02 70 / 0.5)",
+        "purpose": "Toast d'annulation."
+      },
+      {
+        "name": "feuille-filtres",
+        "value": "0 -12px 32px -18px oklch(0.2 0.02 70 / 0.5)",
+        "purpose": "Panneau de filtres ancré en bas sur mobile."
+      },
+      {
+        "name": "focus",
+        "value": "0 0 0 2px var(--bg), 0 0 0 4px var(--accent)",
+        "purpose": "Anneau de focus clavier."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "Retours d'état et panneaux."
+      },
+      {
+        "name": "ease-in",
+        "value": "cubic-bezier(0.7, 0, 0.84, 0)",
+        "purpose": "Sortie d'une ligne triée."
+      },
+      {
+        "name": "duree-etat",
+        "value": "120ms à 150ms",
+        "purpose": "Survol, interrupteur, chevron."
+      },
+      {
+        "name": "duree-panneau",
+        "value": "220ms",
+        "purpose": "Détail, feuille de filtres, retour de glissement."
+      },
+      {
+        "name": "duree-sortie",
+        "value": "160ms",
+        "purpose": "Envol d'une ligne triée."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "max 760px"
+      },
+      {
+        "name": "liste-detail",
+        "value": "1024px"
+      },
+      {
+        "name": "lateral",
+        "value": "1280px"
+      },
+      {
+        "name": "large",
+        "value": "1700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ligne de sujet",
+      "kind": "custom",
+      "refersTo": "ligne-sujet",
+      "description": "Rangée dense : fiabilité, titre, résumé, nouveau, sources. Version sélectionnée à droite.",
+      "html": "<div class='ds-ligne'><span class='ds-nouveau'></span><div class='ds-meta'><span class='ds-fiab ds-ok'><svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='currentColor'/><path d='M4.8 8.2l2.3 2.3 4.2-4.6' fill='none' stroke='var(--bg)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>Fiable</span><span>Cyber</span><span class='ds-age'>il y a 2 h</span></div><p class='ds-titre'>Faille exploitée dans un routeur grand public</p><p class='ds-resume'>Le correctif est publié par le fabricant ; trois sources indépendantes confirment l'exploitation.</p><p class='ds-nv'>nouveau : correctif publié</p></div><div class='ds-ligne ds-sel'><div class='ds-meta'><span class='ds-fiab ds-ok'>Fiable</span><span>IA</span></div><p class='ds-titre'>Ligne sélectionnée sur voile d'ocre</p></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-ligne{position:relative;padding:12px 16px 8px 24px;background:var(--bg);border-bottom:1px solid var(--line);display:grid;gap:4px;max-width:36rem;transition:background 120ms var(--ease-out)}.ds-ligne:hover{background:var(--surface)}.ds-sel,.ds-sel:hover{background:var(--accent-wash)}.ds-nouveau{position:absolute;left:12px;top:1.2rem;width:7px;height:7px;border-radius:50%;background:var(--accent-fill)}.ds-meta{display:flex;gap:12px;align-items:center;font-size:.8125rem;color:var(--ink-2)}.ds-age{margin-left:auto;font-variant-numeric:tabular-nums}.ds-fiab{display:inline-flex;gap:5px;align-items:center;font-weight:650}.ds-fiab svg{width:15px;height:15px}.ds-ok{color:var(--ok)}.ds-titre{margin:0;font-size:1.0625rem;font-weight:620;line-height:1.32;letter-spacing:-.006em}.ds-resume{margin:0;font-size:.9375rem;max-width:68ch}.ds-nv{margin:0;font-size:.8125rem;font-weight:500;color:var(--accent)}"
+    },
+    {
+      "name": "Pastille de fiabilité",
+      "kind": "custom",
+      "refersTo": "pastille-fiabilite",
+      "description": "Forme, glyphe et libellé : jamais la couleur seule. Rond, losange, triangle, rond pointillé.",
+      "html": "<span class='ds-fiab ds-ok'><svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='currentColor'/><path d='M4.8 8.2l2.3 2.3 4.2-4.6' class='ds-g'/></svg>Fiable</span> <span class='ds-fiab ds-warn'><svg viewBox='0 0 16 16'><path d='M8 .8l7.2 7.2L8 15.2.8 8z' fill='currentColor'/><path d='M5.4 8h5.2' class='ds-g'/></svg>À confirmer</span> <span class='ds-fiab ds-bad'><svg viewBox='0 0 16 16'><path d='M8 1.2l7.4 13H.6z' fill='currentColor' stroke='currentColor' stroke-linejoin='round'/><path d='M8 6v4M8 12v.01' class='ds-g'/></svg>Fragile</span> <span class='ds-fiab ds-nd'><svg viewBox='0 0 16 16'><circle cx='8' cy='8' r='6.8' fill='none' stroke='currentColor' stroke-width='1.5' stroke-dasharray='2.5 2.2'/><path d='M6.2 6.4c.2-1.2 1-1.7 1.9-1.7 1 0 1.8.6 1.8 1.6 0 1.5-1.9 1.4-1.9 3M8 11.6v.01' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round'/></svg>Non évaluée</span>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-fiab{display:inline-flex;gap:5px;align-items:center;font-size:.8125rem;font-weight:650;margin-right:12px;white-space:nowrap}.ds-fiab svg{width:15px;height:15px}.ds-g{fill:none;stroke:var(--bg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ds-ok{color:var(--ok)}.ds-warn{color:var(--warn)}.ds-bad{color:var(--bad)}.ds-nd{color:var(--ink-2);font-weight:560}"
+    },
+    {
+      "name": "Marqueur nouveau",
+      "kind": "custom",
+      "refersTo": "marqueur-nouveau",
+      "description": "Point d'ocre et ligne « nouveau : … » : le seul accent de la liste au repos.",
+      "html": "<div class='ds-m'><span class='ds-pt'></span><p>Sujet mis à jour depuis ta dernière visite</p><p class='ds-nv'>nouveau : deuxième source indépendante</p></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-m{position:relative;padding:12px 16px 12px 24px;background:var(--bg)}.ds-m p{margin:0}.ds-pt{position:absolute;left:12px;top:1.2rem;width:7px;height:7px;border-radius:50%;background:var(--accent-fill)}.ds-nv{font-size:.8125rem;font-weight:500;color:var(--accent)}"
+    },
+    {
+      "name": "Barre latérale",
+      "kind": "nav",
+      "refersTo": "lateral-item",
+      "description": "Domaines avec compteurs tabulaires ; l'item actif passe en creux, sans accent.",
+      "html": "<nav class='ds-lat'><p class='ds-lt'>Domaines</p><button class='ds-it' aria-pressed='true'>Cyber<span class='ds-nb'>12</span></button><button class='ds-it' aria-pressed='false'>IA et sécurité de l'IA<span class='ds-nb'>8</span></button><button class='ds-it' aria-pressed='false'>Géopolitique<span class='ds-nb'>5</span></button></nav>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-lat{display:grid;gap:2px;width:15rem;padding:16px 12px;background:var(--bg);border-right:1px solid var(--line)}.ds-lt{margin:0 0 4px;padding:0 12px;font-size:.8125rem;font-weight:650;color:var(--ink-2)}.ds-it{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--ink-2);font:inherit;font-weight:560;cursor:pointer;transition:background 120ms var(--ease-out),color 120ms var(--ease-out)}.ds-it:hover{color:var(--ink)}.ds-it[aria-pressed=true]{background:var(--surface-2);color:var(--ink)}.ds-it:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}.ds-nb{font-size:.8125rem;font-weight:450;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Puces de domaine et de filtre",
+      "kind": "chip",
+      "refersTo": "puce-domaine",
+      "description": "Puce de domaine (active : encre pleine) et puces de filtres actifs sur voile d'ocre avec retrait.",
+      "html": "<div class='ds-r'><button class='ds-p' aria-pressed='true'>Tout <span class='ds-nb'>25</span></button><button class='ds-p' aria-pressed='false'>Cyber <span class='ds-nb'>12</span></button></div><div class='ds-r'><span class='ds-pa'>Fragile<button aria-label='Retirer le filtre Fragile'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M6 6l12 12M18 6L6 18'/></svg></button></span><span class='ds-pa'>Te concerne<button aria-label='Retirer le filtre Te concerne'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M6 6l12 12M18 6L6 18'/></svg></button></span></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-ico{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-r{display:flex;gap:8px;margin-bottom:12px}.ds-p{min-height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink-2);font:inherit;font-size:.8125rem;font-weight:560;cursor:pointer;transition:background 150ms var(--ease-out),color 150ms var(--ease-out)}.ds-p:hover{background:var(--surface-2);color:var(--ink)}.ds-p[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.ds-p:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}.ds-nb{font-weight:450;font-variant-numeric:tabular-nums}.ds-pa{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 4px 0 12px;background:var(--accent-wash);border:1px solid var(--accent-line);border-radius:999px;font-size:.8125rem;font-weight:560}.ds-pa button{width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer}.ds-pa button:hover{background:var(--line);color:var(--ink)}.ds-pa .ds-ico{width:14px;height:14px}"
+    },
+    {
+      "name": "Recherche rapide",
+      "kind": "input",
+      "refersTo": "recherche-rapide",
+      "description": "Palette ancrée en haut, sans fond bloquant ; résultat retenu sur voile d'ocre, termes surlignés.",
+      "html": "<div class='ds-rech'><label class='ds-ch'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M16 16l4.5 4.5'/></svg><input type='search' value='routeur' aria-label='Rechercher'></label><ul><li aria-selected='true'><span class='ds-rt'>Faille exploitée dans un <mark>routeur</mark> grand public</span><span class='ds-rm'>Cyber · il y a 2 h</span></li><li><span class='ds-rt'>Mise à jour du <mark>routeur</mark> d'un fabricant</span><span class='ds-rm'>Cyber · hier</span></li></ul><p class='ds-pied'>Entrée pour ouvrir, Échap pour fermer</p></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-ico{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-rech{width:min(40rem,100%);background:var(--surface);border:1px solid var(--line-fort);border-radius:10px;box-shadow:0 16px 40px -20px oklch(0.2 0.02 70/.55);overflow:hidden}.ds-ch{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--ink-2)}.ds-ch:focus-within{box-shadow:inset 0 -2px 0 var(--accent)}.ds-ch input{flex:1;min-height:52px;border:0;background:none;color:var(--ink);font:inherit;font-size:1.0625rem;outline:none}.ds-rech ul{margin:0;padding:4px 0;list-style:none}.ds-rech li{display:grid;gap:2px;padding:8px 16px}.ds-rech li[aria-selected=true]{background:var(--accent-wash)}.ds-rt{font-weight:620;line-height:1.3}.ds-rm{font-size:.8125rem;color:var(--ink-2)}mark{background:oklch(0.90 0.095 92);color:inherit;border-radius:2px;padding:0 1px}.ds-pied{margin:0;padding:8px 16px;border-top:1px solid var(--line);font-size:.75rem;color:var(--ink-2)}"
+    },
+    {
+      "name": "Détail : phrase, citation, avertissement, exposition",
+      "kind": "card",
+      "refersTo": "citation",
+      "description": "Phrase dépliée sur sa citation en mono, bloc d'avertissement à filet fort, bloc de fiabilité en creux.",
+      "html": "<div class='ds-d'><div class='ds-bloc'><p class='ds-ct'>Te concerne</p><p class='ds-gl'>Un produit que tu suis est cité dans l'avis du fabricant.</p></div><p class='ds-av'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 11v5M12 8v.01'/></svg><span><strong>Relecture :</strong> une phrase a été corrigée après vérification.</span></p><button class='ds-ph' aria-expanded='true'><span class='ds-n'>1</span><span>Le correctif est disponible depuis mardi.</span><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M9.5 6l6 6-6 6'/></svg></button><div class='ds-cit'><blockquote>« Une mise à jour corrigeant CVE-2026-0001 est disponible. »</blockquote><p class='ds-sr'>Avis du fabricant · source officielle</p></div></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-ico{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-d{display:grid;gap:12px;max-width:34rem;background:var(--surface);padding:16px}.ds-bloc{display:grid;gap:8px;padding:12px 16px;background:var(--surface-2);border-radius:10px}.ds-bloc p{margin:0}.ds-ct{font-weight:650}.ds-gl{font-size:.8125rem;color:var(--ink-2)}.ds-av{margin:0;display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border:1px solid var(--line-fort);border-radius:10px;font-size:.8125rem;line-height:1.45}.ds-av .ds-ico{color:var(--ink-2);margin-top:1px}.ds-ph{display:grid;grid-template-columns:1.5rem 1fr 1.25rem;gap:8px;width:100%;padding:12px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.ds-ph:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent);border-radius:6px}.ds-n{font-size:.8125rem;color:var(--ink-2);padding-top:2px}.ds-ph .ds-ico{margin-top:4px;color:var(--ink-2);transform:rotate(90deg);transition:transform 150ms var(--ease-out)}.ds-cit{margin:0 0 0 1.5rem;padding:12px 16px;background:var(--surface-2);border-radius:10px;display:grid;gap:8px}.ds-cit blockquote{margin:0;font-family:\"Spline Sans Mono\",ui-monospace,monospace;font-size:.8125rem;line-height:1.55}.ds-sr{margin:0;font-size:.8125rem;color:var(--ink-2)}"
+    },
+    {
+      "name": "Actions de tri et contrôle segmenté",
+      "kind": "custom",
+      "refersTo": "tri-segmente",
+      "description": "Boutons d'icône (lu, plus tard, pas intéressé), contrôle de tri segmenté et bouton principal plein d'encre.",
+      "html": "<div class='ds-bar'><button class='ds-bi' aria-label='Lu'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M5 12.5l4.5 4.5L19 7.5'/></svg></button><button class='ds-bi' aria-label='Plus tard'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/></svg></button><button class='ds-bi' aria-label='Pas intéressé'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M8 12h8'/></svg></button><span class='ds-seg'><button aria-pressed='true'>Importance</button><button aria-pressed='false'>Récent</button></span><button class='ds-bp'>Marquer comme lu</button></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-ico{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ds-bi{width:36px;height:36px;display:inline-grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--ink-2);cursor:pointer;transition:background 120ms var(--ease-out),color 120ms var(--ease-out)}.ds-bi:hover{background:var(--surface-2);color:var(--ink)}.ds-bi:focus-visible,.ds-bp:focus-visible,.ds-seg button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}.ds-seg{display:inline-flex;padding:2px;background:var(--surface-2);border-radius:6px}.ds-seg button{min-height:32px;padding:0 12px;border:0;border-radius:4px;background:none;color:var(--ink-2);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}.ds-seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-fort)}.ds-bp{min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--bg);font:inherit;font-weight:600;cursor:pointer}.ds-bp:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Interrupteur de domaine et niveau",
+      "kind": "custom",
+      "refersTo": "interrupteur",
+      "description": "Interrupteur allumé en ocre de la lampe, niveau Tout / Important / Majeur en contrôle segmenté.",
+      "html": "<div class='ds-dr'><div><p class='ds-nom'>Cyber</p><p class='ds-ds'>Failles, attaques, correctifs.</p></div><span class='ds-niv'><button aria-checked='false' role='radio'>Tout</button><button aria-checked='true' role='radio'>Important</button><button aria-checked='false' role='radio'>Majeur</button></span><button class='ds-sw' role='switch' aria-checked='true' aria-label='Cyber'></button></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-dr{display:flex;gap:24px;align-items:center;justify-content:space-between;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:40rem}.ds-dr p{margin:0}.ds-nom{font-size:1.0625rem;font-weight:650}.ds-ds{margin-top:4px;font-size:.8125rem;color:var(--ink-2)}.ds-niv{display:inline-flex;padding:2px;background:var(--surface-2);border-radius:6px}.ds-niv button{min-height:40px;padding:0 16px;border:0;border-radius:4px;background:none;color:var(--ink-2);font:inherit;font-weight:600;cursor:pointer}.ds-niv button[aria-checked=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line-fort)}.ds-sw{flex:none;position:relative;width:44px;height:26px;border:1px solid var(--line-fort);border-radius:999px;background:var(--surface-2);cursor:pointer;transition:background 150ms var(--ease-out)}.ds-sw::after{content:\"\";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:var(--ink-2);transition:transform 150ms var(--ease-out),background 150ms var(--ease-out)}.ds-sw[aria-checked=true]{background:var(--accent-fill);border-color:var(--accent)}.ds-sw[aria-checked=true]::after{transform:translateX(18px);background:oklch(0.2 0.02 80)}.ds-sw:focus-visible,.ds-niv button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}"
+    },
+    {
+      "name": "Menu des vues",
+      "kind": "nav",
+      "refersTo": "menu-vues",
+      "description": "Popover non modal : vues enregistrées avec renommer et supprimer, et ajout.",
+      "html": "<div class='ds-mv'><div class='ds-v'><button class='ds-vi' aria-pressed='true'>Failles critiques</button><button class='ds-vb' aria-label='Renommer'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M5 19l1-4L16.5 4.5l3 3L9 18z'/></svg></button><button class='ds-vb' aria-label='Supprimer'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12'/></svg></button></div><div class='ds-v'><button class='ds-vi' aria-pressed='false'>Réglementation FR</button></div><button class='ds-vi ds-aj'><svg class='ds-ico' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 5v14M5 12h14'/></svg>Nouvelle vue</button></div>",
+      "css": ":host{--bg:oklch(0.972 0.009 85);--surface:oklch(0.989 0.006 85);--surface-2:oklch(0.945 0.011 85);--line:oklch(0.885 0.012 82);--line-fort:oklch(0.62 0.014 78);--ink:oklch(0.25 0.012 70);--ink-2:oklch(0.45 0.014 70);--accent:oklch(0.49 0.10 85);--accent-fill:oklch(0.72 0.135 86);--accent-wash:oklch(0.952 0.032 88);--accent-line:oklch(0.80 0.09 86);--ok:oklch(0.45 0.09 152);--warn:oklch(0.50 0.13 42);--bad:oklch(0.47 0.135 12);--ease-out:cubic-bezier(0.25,1,0.5,1);font-family:\"Schibsted Grotesk\",system-ui,sans-serif;color:var(--ink)}.ds-ico{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-mv{width:18rem;max-width:100%;padding:8px;background:var(--surface);border:1px solid var(--line-fort);border-radius:10px;box-shadow:0 12px 32px -16px oklch(0.2 0.02 70/.5);display:grid;gap:2px}.ds-v{display:flex;align-items:center;gap:4px}.ds-vi{flex:1;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--ink-2);font:inherit;font-weight:560;text-align:left;cursor:pointer}.ds-vi[aria-pressed=true]{background:var(--surface-2);color:var(--ink)}.ds-vi:hover{color:var(--ink)}.ds-aj{font-size:.8125rem;margin-top:4px}.ds-vb{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--ink-2);cursor:pointer}.ds-vb:hover{background:var(--surface-2);color:var(--ink)}.ds-vi:focus-visible,.ds-vb:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La lampe de la vigie",
+    "overview": "**Creative North Star: \"La lampe de la vigie\"**\n\nUne seule lumière chaude dans une pièce calme : l'interface est sobre, presque silencieuse, et l'accent ocre ne s'allume que là où il y a quelque chose à voir (le nouveau, la sélection, l'action en cours). Le reste est fait de neutres légèrement réchauffés, d'une typographie dense et nette, et d'informations alignées comme dans un carnet d'analyste. On trie vite, on lit au calme, on fait confiance parce que tout est sourcé et expliqué.\n\nLe système rejette explicitement ce que PRODUCT.md nomme : la **chaîne d'info en continu** (bandeaux rouges, « ALERTE », compteurs, anxiété), le **tableau de bord SaaS générique** (cartes identiques, gros chiffres, dégradés) et le **terminal de hacker néon** (vert sur noir, clichés cyber). Références : la vitesse et la netteté de Linear et Raycast, le confort de lecture de Readwise Reader.",
+    "keyCharacteristics": [
+      "Neutres réchauffés et un seul accent ocre, rare.",
+      "Liste dense plutôt que grille de cartes.",
+      "Le nouveau se voit par la lumière (accent), pas par l'alarme.",
+      "Clair le jour, sombre le soir (suit le système, forçable), les deux soignés à égalité.",
+      "Clavier d'abord sur PC, geste et tap sur mobile.",
+      "Aucune modale : tout se passe en ligne ou dans un panneau."
+    ],
+    "rules": [
+      {
+        "name": "The One Lamp Rule",
+        "body": "L'accent ocre couvre au plus 10 % d'un écran. Il signale le nouveau, la sélection et l'action ; rien d'autre. Sa rareté est le message.",
+        "section": "colors"
+      },
+      {
+        "name": "The Not-Orange Rule",
+        "body": "L'ocre de l'accent (teinte 85 à 88) et la couleur « À confirmer » de la fiabilité (teinte 42) ne doivent jamais se confondre : écart de teinte net (vérifié côte à côte, clair et sombre), et la fiabilité porte toujours une forme et un libellé en plus de sa couleur.",
+        "section": "colors"
+      },
+      {
+        "name": "The Calm Red Rule",
+        "body": "Le rouge « Fragile » est une étiquette, jamais un fond, un bandeau ou un clignotement.",
+        "section": "colors"
+      },
+      {
+        "name": "The Shape Before Color Rule",
+        "body": "La fiabilité n'est jamais portée par la seule couleur : rond plein et coche (fiable), losange et tiret (à confirmer), triangle et point d'exclamation (fragile), rond pointillé et point d'interrogation (non évaluée), toujours suivis du libellé. Test : en niveaux de gris, on doit encore lire le verdict.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Voice Rule",
+        "body": "Une seule famille sans-serif dans toute l'interface ; la mono est réservée aux identifiants et aux citations et n'habille jamais un titre.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fixed Scale Rule",
+        "body": "Échelle fixe en rem, sans `clamp()` : c'est une interface de produit. Seules trois tailles remontent d'un cran sous 761 px (corps, titre, headline).",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Rien n'a d'ombre au repos. Si une surface projette une ombre sans être au-dessus de la liste, l'ombre est de trop.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do tinter chaque neutre vers l'ocre (chroma 0,005 à 0,014) ; jamais `#fff` ni `#000`.",
+      "Do donner à la fiabilité une forme et un libellé en plus de la couleur (daltonisme, WCAG 2.2 AA).",
+      "Do montrer le nouveau par l'accent ocre (point et ligne « nouveau : … ») et la position en tête de liste.",
+      "Do préférer une liste dense séparée par des filets à une grille de cartes.",
+      "Do soigner le thème clair et le thème sombre à égalité ; ils suivent le réglage du système.",
+      "Do garder les filtres invisibles tant qu'ils sont inactifs : un bouton, puis des puces actives seulement quand il y en a.",
+      "Do composer en trois zones (barre latérale, liste, détail) dès 1280 px, et replier proprement en dessous.",
+      "Do garder les bordures de composant à 3:1 (filet fort) et les cibles tactiles à 44 px.",
+      "Do couper tout mouvement sous `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "Don't ressembler à une **chaîne d'info en continu** : pas de bandeaux rouges, pas de « ALERTE », pas de compteurs anxiogènes.",
+      "Don't ressembler à un **tableau de bord SaaS générique** : pas de cartes identiques en grille, pas de gros chiffres, pas de dégradés.",
+      "Don't ressembler à un **terminal de hacker néon** : pas de vert sur noir, pas de clichés cyber.",
+      "Don't utiliser de bordure latérale colorée de plus de 1px comme accent, de texte en dégradé, ni de verre dépoli décoratif.",
+      "Don't ouvrir une modale pour trier, filtrer, chercher ou lire : tout se fait en ligne ou dans un panneau, sans fond bloquant.",
+      "Don't porter la fiabilité par la couleur seule, ni utiliser le rouge « Fragile » en fond, bandeau ou clignotement.",
+      "Don't utiliser l'ocre pour autre chose que le nouveau, la sélection et l'action, ni le laisser dépasser 10 % de l'écran.",
+      "Don't mélanger une deuxième famille sans-serif, ni mettre un titre en mono.",
+      "Don't poser une ombre au repos.",
+      "Don't utiliser de tiret cadratin dans les textes de l'interface."
+    ]
+  }
+}
