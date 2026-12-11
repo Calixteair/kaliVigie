@@ -1,0 +1,82 @@
+[
+ {
+  "Name": "DoorDash2026",
+  "Title": "DoorDash (2026)",
+  "Domain": "doordash.com",
+  "BreachDate": "2026-10-22",
+  "AddedDate": "2026-12-07T06:46:10Z",
+  "ModifiedDate": "2026-12-07T06:46:10Z",
+  "PwnCount": 273905108,
+  "Description": "In November 2026, <a href=\"https://www.bleepingcomputer.com/news/security/doordash-discloses-data-breach-caused-by-ai-powered-cyberattack/\" target=\"_blank\" rel=\"noopener\">DoorDash identified an AI-powered cyberattack and subsequent data breach they believe commenced in October</a>. A group calling themselves \"The Cabal\" later claimed responsibility for the breach and published a sample of 6.9M consumer rows containing email addresses, names, phone numbers and physical addresses, which they claimed formed part of a \"300M+ row corpus\". A collection of 274M unique email addresses allegedly obtained in the breach was subsequently provided to HIBP. <a href=\"https://help.doordash.com/en-us/consume",
+  "LogoPath": "https://logos.haveibeenpwned.com/DoorDash.png",
+  "Attribution": null,
+  "DisclosureUrl": "https://help.doordash.com/en-us/consumers/article/november-2026-security-incident",
+  "DataClasses": [
+   "Email addresses",
+   "Names",
+   "Phone numbers",
+   "Physical addresses"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsRetired": false,
+  "IsSpamList": false,
+  "IsMalware": false,
+  "IsSubscriptionFree": false,
+  "IsStealerLog": false
+ },
+ {
+  "Name": "BreachForumsBreachedSt",
+  "Title": "BreachForums (breached.st)",
+  "Domain": "breached.st",
+  "BreachDate": "2026-12-03",
+  "AddedDate": "2026-12-10T22:12:44Z",
+  "ModifiedDate": "2026-12-10T22:12:44Z",
+  "PwnCount": 330428,
+  "Description": "In December 2026, <a href=\"https://x.com/DailyDarkWeb/status/2129276965907497223\" target=\"_blank\" rel=\"noopener\">a data breach of the breached.st incarnation of the BreachForums hacking forum was published to a rival forum</a>. The data contained 330k unique email addresses along with usernames and display names, with account creation dates running through to early December 2026.",
+  "LogoPath": "https://logos.haveibeenpwned.com/BreachForumsBreachedSt.png",
+  "Attribution": null,
+  "DisclosureUrl": null,
+  "DataClasses": [
+   "Display names",
+   "Email addresses",
+   "Usernames"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsRetired": false,
+  "IsSpamList": false,
+  "IsMalware": false,
+  "IsSubscriptionFree": false,
+  "IsStealerLog": false
+ },
+ {
+  "Name": "000webhost",
+  "Title": "000webhost",
+  "Domain": "000webhost.com",
+  "BreachDate": "2015-03-01",
+  "AddedDate": "2015-10-26T23:35:45Z",
+  "ModifiedDate": "2017-12-10T21:44:27Z",
+  "PwnCount": 14936670,
+  "Description": "In approximately March 2015, the free web hosting provider <a href=\"http://www.troyhunt.com/2015/10/breaches-traders-plain-text-passwords.html\" target=\"_blank\" rel=\"noopener\">000webhost suffered a major data breach</a> that exposed almost 15 million customer records. The data was sold and traded before 000webhost was alerted in October. The breach included names, email addresses and plain text passwords.",
+  "LogoPath": "https://logos.haveibeenpwned.com/000webhost.png",
+  "Attribution": null,
+  "DisclosureUrl": null,
+  "DataClasses": [
+   "Email addresses",
+   "IP addresses",
+   "Names",
+   "Passwords"
+  ],
+  "IsVerified": true,
+  "IsFabricated": false,
+  "IsSensitive": false,
+  "IsRetired": false,
+  "IsSpamList": false,
+  "IsMalware": false,
+  "IsSubscriptionFree": false,
+  "IsStealerLog": false
+ }
+]

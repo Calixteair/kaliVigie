@@ -6,14 +6,15 @@ fenetre_jours: 30
 exige_origine: false
 sources:
   # Vérifié par un tiers : Have I Been Pwned n'ajoute une fuite qu'après examen des données.
-  # Flux FeedBurner officiel (lien self du flux : haveibeenpwned.com/feed/breaches/) ; l'API JSON publique
-  # /api/v3/breaches répond aussi, mais le RSS suffit, donc pas de connecteur dédié.
+  # API JSON publique et gratuite (connecteur hibp) : le flux RSS est trop pauvre (extraits génériques,
+  # ni types de données ni date de fuite). Ne pas renommer le groupe : criticite.GROUPE_HIBP le lit.
   - nom: Have I Been Pwned, dernières fuites
-    url: https://feeds.feedburner.com/HaveIBeenPwnedLatestBreaches
+    url: https://haveibeenpwned.com/api/v3/breaches
     niveau: référence
     primaire: true
     langue: en
     groupe: Have I Been Pwned
+    connecteur: hibp
   # Médias qui racontent les fuites
   - nom: DataBreaches.net
     url: https://databreaches.net/feed/

@@ -21,7 +21,7 @@ sources:
     groupe: null           # propriétaire ou groupe de média commun à plusieurs sources
     http_autorise: false   # true : accepte une URL http:// (flux sans https)
   - nom: CISA KEV
-    connecteur: cisa_kev   # cisa_kev | eurlex | jorf ; absent = flux RSS/Atom
+    connecteur: cisa_kev   # cisa_kev | eurlex | hibp | jorf ; absent = flux RSS/Atom
     url: https://...
     parametres: {}         # propre au connecteur
 entites:
@@ -50,7 +50,7 @@ Retirer une source du YAML la désactive (jamais supprimée en base).
 
 Le pack `fuites` suit les fuites par des sources publiques qui **parlent** des fuites : Have I Been Pwned, DataBreaches.net, la presse, la CNIL, et des trackers de revendications (ransomware.live, BonjourLaFuite). **Jamais** un forum de fuite, une place de marché ni un site qui héberge les données volées, même pour les consulter : on ne référence que des sources qui décrivent la fuite sans la diffuser.
 
-- Have I Been Pwned (`niveau: référence`, `primaire: true`, `groupe: Have I Been Pwned`) vérifie les fuites avant de les lister : c'est la confirmation la plus forte. Son flux FeedBurner suffit, pas de connecteur.
+- Have I Been Pwned (`niveau: référence`, `primaire: true`, `groupe: Have I Been Pwned`) vérifie les fuites avant de les lister : c'est la confirmation la plus forte. Il est lu par le connecteur `hibp` (API publique `https://haveibeenpwned.com/api/v3/breaches`, sans clé) : le flux RSS est trop pauvre. Ne pas changer le `groupe` : `criticite.GROUPE_HIBP` en dépend. Détails : `docs/connecteurs.md`.
 - Une revendication (ransomware.live, BonjourLaFuite) est **non vérifiée** : `niveau: communauté`, `primaire` absent, donc fiabilité `rouge` quand elle est seule.
 - Un tracker sans flux RSS ni API publique reste en commentaire YAML « à surveiller, pas de flux » (FrenchBreaches).
 - La règle d'urgence est dans `docs/p4-contrat.md` (« Fuites de données »). Le `groupe` Have I Been Pwned est lu par le code (`criticite.GROUPE_HIBP`) : ne pas le renommer sans l'adapter.

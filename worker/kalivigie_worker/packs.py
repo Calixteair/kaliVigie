@@ -14,7 +14,7 @@ import yaml
 NIVEAUX = frozenset({"officiel", "reference", "media", "blog", "communaute"})
 # Gardée ici : `connectors` importe `packs`, l'inverse serait circulaire. Un test la compare au
 # registre `connectors.CONNECTEURS`.
-CONNECTEURS = frozenset({"cisa_kev", "eurlex", "jorf"})
+CONNECTEURS = frozenset({"cisa_kev", "eurlex", "hibp", "jorf"})
 CLES_SOURCE = frozenset(
     {
         "nom",

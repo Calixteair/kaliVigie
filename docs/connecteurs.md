@@ -17,6 +17,14 @@ Garde-fous communs (`connectors/base.py`) :
 - Un article par entrée dont `dateAdded` est dans la fenêtre (début moins 3 jours). URL = page NVD de la CVE ; titre `CVE-… : <vendeur> <produit>, <nom>` ; contenu : description, action requise, échéance, usage par rançongiciel.
 - Pas de paramètres.
 
+## Have I Been Pwned
+
+- Endpoint : `https://haveibeenpwned.com/api/v3/breaches` (liste complète des fuites, ~1 Mo, publique, sans clé). `User-Agent: kaliVigie/0.1` (obligatoire chez HIBP, sans information personnelle).
+- Un article par fuite dont `AddedDate` est dans la fenêtre (début moins 3 jours ; 30 jours au premier passage). Une fuite plus ancienne mais révisée dans la fenêtre (`ModifiedDate` postérieur à `AddedDate`) donne un article de mise à jour (« (mise à jour) » dans le titre), à l'URL `…/Breach/<Name>?maj=<date de révision>` pour être dédoublonné.
+- Titre : `Fuite <Title> : <PwnCount, milliers séparés par une espace insécable> comptes (<3 premiers types de données, traduits si connus>)`. URL : `https://haveibeenpwned.com/Breach/<Name>`. Contenu : description (HTML nettoyé), types de données, date de la fuite, date d'ajout, domaine, fuite vérifiée ou non par HIBP.
+- Les fuites `IsFabricated` et `IsSpamList` sont ignorées ; `IsSensitive` est gardée sans traitement particulier.
+- Pas de paramètres. Le `groupe` de la source (« Have I Been Pwned ») est lu par `criticite.GROUPE_HIBP`.
+
 ## EUR-Lex
 
 - Endpoint : SPARQL public Cellar, `https://publications.europa.eu/webapi/rdf/sparql` (POST, JSON). Testé réellement. Les flux RSS EUR-Lex ne sont pas retenus : l'URL `display-feed.rss` répond 404, et les flux personnalisés exigent un compte EUR-Lex.

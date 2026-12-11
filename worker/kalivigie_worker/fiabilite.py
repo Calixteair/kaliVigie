@@ -103,6 +103,13 @@ def _primaire_officielle(sources: list[SourceInfo]) -> SourceInfo | None:
     return next((s for s in sources if s.primaire and s.niveau == "officiel"), None)
 
 
+def _primaire_fiable(sources: list[SourceInfo]) -> SourceInfo | None:
+    """Source primaire `officiel` ou `reference` (la première officielle l'emporte)."""
+    return _primaire_officielle(sources) or next(
+        (s for s in sources if s.primaire and s.niveau == "reference"), None
+    )
+
+
 def _une_seule_partie(sources: list[SourceInfo]) -> bool:
     camps = {camp(s.origine) for s in sources}
     return len(camps) == 1 and None not in camps
@@ -129,7 +136,7 @@ def _couleur(sources: list[SourceInfo], contradiction: bool) -> str:
     fiable = any(s.niveau in NIVEAUX_FIABLES for s in sources)
     if contradiction or (n == 1 and not fiable):
         return "rouge"
-    if _primaire_officielle(sources) or (n >= SOURCES_VERTES and fiable):
+    if _primaire_fiable(sources) or (n >= SOURCES_VERTES and fiable):
         return "verte"
     return "orange"
 
@@ -137,16 +144,17 @@ def _couleur(sources: list[SourceInfo], contradiction: bool) -> str:
 def _raisons(sources: list[SourceInfo], contradiction: bool, couleur: str) -> list[str]:
     n = _independantes(sources)
     raisons = ["sources contradictoires"] if contradiction else []
-    officielle = _primaire_officielle(sources)
-    if officielle:
-        raisons.append(f"source primaire officielle ({officielle.nom})")
+    primaire = _primaire_fiable(sources)
+    if primaire:
+        genre = "officielle" if primaire.niveau == "officiel" else "de référence"
+        raisons.append(f"source primaire {genre} ({primaire.nom})")
     if n >= 2:
         raisons.append(f"{n} sources indépendantes")
     elif n == 1:
         raisons.append("une seule source")
     if couleur == "rouge" and n == 1 and not contradiction:
         raisons.append("ni officielle ni de référence")
-    if couleur == "orange" and not officielle:
+    if couleur == "orange" and not primaire:
         raisons.append("confirmation insuffisante")
     return raisons
 

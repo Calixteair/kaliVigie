@@ -22,9 +22,10 @@ PACKS = Path(__file__).resolve().parents[2] / "packs"
 def test_pack_fuites_du_depot() -> None:
     pack = next(p for p in load_packs(PACKS) if p.id == "fuites")
     assert pack.fenetre_jours == 30
-    assert not any(s.connecteur for s in pack.sources)
     hibp = next(s for s in pack.sources if s.groupe == GROUPE_HIBP)
-    assert (hibp.niveau, hibp.primaire) == ("reference", True)
+    assert (hibp.niveau, hibp.primaire, hibp.connecteur) == ("reference", True, "hibp")
+    assert hibp.url == "https://haveibeenpwned.com/api/v3/breaches"
+    assert sum(1 for s in pack.sources if s.connecteur) == 1
     for s in pack.sources:
         if s.niveau == "communaute":
             assert not s.primaire

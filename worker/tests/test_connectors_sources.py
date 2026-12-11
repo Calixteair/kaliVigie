@@ -6,11 +6,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from kalivigie_worker.connectors import CONNECTEURS, base, cisa_kev, eurlex, jorf
+from kalivigie_worker.connectors import CONNECTEURS, base, cisa_kev, eurlex, hibp, jorf
 from kalivigie_worker.packs import SourceDef, load_packs
 
 FIX = Path(__file__).parent / "fixtures"
-CONNECTEURS_MODULES = {"cisa_kev": cisa_kev, "eurlex": eurlex, "jorf": jorf}
+CONNECTEURS_MODULES = {"cisa_kev": cisa_kev, "eurlex": eurlex, "hibp": hibp, "jorf": jorf}
 PACKS = Path(__file__).resolve().parents[2] / "packs"
 MAINTENANT = datetime(2026, 12, 6, 12, tzinfo=UTC)
 
@@ -39,7 +39,7 @@ def lancer(
 
 
 def test_registre() -> None:
-    assert set(CONNECTEURS) == {"cisa_kev", "eurlex", "jorf"}
+    assert set(CONNECTEURS) == {"cisa_kev", "eurlex", "hibp", "jorf"}
 
 
 def test_xml_refuse_dtd_et_entites_meme_en_utf16() -> None:
@@ -79,6 +79,8 @@ def test_packs_reels_acceptes_par_les_connecteurs() -> None:
             return httpx.Response(200, text=(FIX / "jorf_index.html").read_text())
         if r.url.path.endswith(".tar.gz"):
             return httpx.Response(200, content=jorf_archive())
+        if r.url.host == "haveibeenpwned.com":
+            return httpx.Response(200, content=(FIX / "hibp_breaches.json").read_bytes())
         return httpx.Response(200, content=(FIX / "cisa_kev.json").read_bytes())
 
     vues = set()
@@ -432,3 +434,127 @@ def test_jorf_archive_corrompue_comptee_et_source_continue() -> None:
     )  # fmt: skip
     assert res.articles == [] and res.ignores == 1
     assert res.depuis == datetime(2026, 12, 6, 0, 30, tzinfo=UTC)
+
+
+# --- Have I Been Pwned ---
+
+
+def hibp_client(fuites: list | None = None, vus: list | None = None) -> httpx.Client:
+    def handler(r: httpx.Request) -> httpx.Response:
+        if vus is not None:
+            vus.append(r)
+        if fuites is not None:
+            return httpx.Response(200, json=fuites)
+        return httpx.Response(200, content=(FIX / "hibp_breaches.json").read_bytes())
+
+    return client(handler)
+
+
+def fuite(nom: str, ajout: str, modif: str | None = None, **champs: object) -> dict:
+    return {
+        "Name": nom, "Title": nom, "Domain": f"{nom.lower()}.example", "BreachDate": "2026-11-01",
+        "AddedDate": f"{ajout}T06:00:00Z", "ModifiedDate": f"{modif or ajout}T06:00:00Z",
+        "PwnCount": 1234, "Description": "<p>Texte</p>", "DataClasses": ["Passwords"],
+        "IsVerified": True, "IsFabricated": False, "IsSpamList": False, "IsSensitive": False,
+        **champs,
+    }  # fmt: skip
+
+
+def test_hibp_titre_url_contenu_et_user_agent() -> None:
+    vus: list = []
+    depuis = datetime(2026, 12, 9, tzinfo=UTC)
+    res = lancer(hibp, source("hibp"), depuis, hibp_client(vus=vus))
+    assert vus[0].headers["user-agent"] == "kaliVigie/0.1"
+    door = next(a for a in res.articles if a.url.endswith("/DoorDash2026"))
+    assert door.url == "https://haveibeenpwned.com/Breach/DoorDash2026"
+    assert door.titre == (
+        "Fuite DoorDash (2026) : 273\u00a0905\u00a0108 comptes "
+        "(adresses e-mail, noms, numéros de téléphone)"
+    )
+    assert door.publie_le == datetime(2026, 12, 7, 6, 46, 10, tzinfo=UTC)
+    assert "<a" not in door.contenu and "AI-powered cyberattack" in door.contenu
+    assert "Données exposées : Email addresses, Names, Phone numbers, Physical addresses." in (
+        door.contenu
+    )
+    assert "Date de la fuite : 2026-10-22." in door.contenu
+    assert "Ajoutée à Have I Been Pwned le 2026-12-07." in door.contenu
+    assert "Domaine : doordash.com." in door.contenu
+    assert "Fuite vérifiée par HIBP." in door.contenu
+    assert door.html is False and door.langue == "en"
+
+
+def test_hibp_types_inconnus_gardes_en_anglais() -> None:
+    f = fuite("X", "2026-12-05", DataClasses=["Passwords", "Zodiac signs", "Names", "Genders"])
+    (a,) = lancer(hibp, source("hibp"), None, hibp_client([f])).articles
+    assert a.titre == "Fuite X : 1\u00a0234 comptes (mots de passe, Zodiac signs, noms)"
+
+
+def test_hibp_non_verifiee() -> None:
+    f = fuite("X", "2026-12-05", IsVerified=False, IsSensitive=True)
+    (a,) = lancer(hibp, source("hibp"), None, hibp_client([f])).articles
+    assert "Fuite non vérifiée par HIBP." in a.contenu
+
+
+def test_hibp_fenetre_et_marge_de_trois_jours() -> None:
+    fuites = [fuite("Jour3", "2026-12-03"), fuite("Jour2", "2026-12-02")]
+    res = lancer(hibp, source("hibp"), datetime(2026, 12, 6, 1, tzinfo=UTC), hibp_client(fuites))
+    assert [a.url[-5:] for a in res.articles] == ["Jour3"]
+
+
+def test_hibp_premier_passage_30_jours() -> None:
+    fuites = [fuite("Dans", "2026-11-04"), fuite("Hors", "2026-11-01")]
+    res = lancer(hibp, source("hibp"), None, hibp_client(fuites))
+    assert [a.url.rsplit("/", 1)[1] for a in res.articles] == ["Dans"]
+
+
+def test_hibp_fabriquees_et_listes_de_spam_ignorees() -> None:
+    fuites = [
+        fuite("Fake", "2026-12-05", IsFabricated=True),
+        fuite("Spam", "2026-12-05", IsSpamList=True),
+        fuite("Vraie", "2026-12-05"),
+    ]
+    res = lancer(hibp, source("hibp"), None, hibp_client(fuites))
+    assert [a.url.rsplit("/", 1)[1] for a in res.articles] == ["Vraie"]
+    assert res.ignores == 0
+
+
+def test_hibp_fuite_revisee_donne_un_article_de_mise_a_jour() -> None:
+    fuites = [
+        fuite("Ancienne", "2026-06-01", "2026-12-05", PwnCount=2000),
+        fuite("Ancienne2", "2026-06-01", "2026-06-01"),
+        fuite("Vieille", "2026-06-01", "2026-09-01"),
+    ]
+    res = lancer(hibp, source("hibp"), None, hibp_client(fuites))
+    (a,) = res.articles
+    assert a.url == "https://haveibeenpwned.com/Breach/Ancienne?maj=2026-12-05"
+    assert a.titre.startswith("Fuite Ancienne (mise à jour) : 2\u00a0000 comptes")
+    assert a.publie_le == datetime(2026, 12, 5, 6, tzinfo=UTC)
+
+
+def test_hibp_fuite_ajoutee_et_modifiee_dans_la_fenetre_un_seul_article() -> None:
+    f = fuite("Neuve", "2026-12-04", "2026-12-05")
+    (a,) = lancer(hibp, source("hibp"), None, hibp_client([f])).articles
+    assert a.url == "https://haveibeenpwned.com/Breach/Neuve"
+
+
+def test_hibp_element_fautif_ignore_sans_bloquer() -> None:
+    fuites = [
+        "pas un objet",
+        {"Name": "SansDate"},
+        fuite("PwnCountIllisible", "2026-12-05", PwnCount="beaucoup"),
+        fuite("Types", "2026-12-05", DataClasses="Passwords"),
+        fuite("Nul", "2026-12-05", Title="a\x00b"),
+        fuite("Bonne", "2026-12-05"),
+    ]
+    res = lancer(hibp, source("hibp"), None, hibp_client(fuites))
+    assert [a.url.rsplit("/", 1)[1] for a in res.articles] == ["Bonne"]
+    assert res.ignores == 5
+
+
+def test_hibp_format_inattendu_et_erreur_http() -> None:
+    with pytest.raises(base.ConnecteurIndisponible):
+        lancer(hibp, source("hibp"), None, hibp_client({"erreur": "x"}))  # type: ignore[arg-type]
+    with pytest.raises(base.ConnecteurIndisponible):
+        lancer(hibp, source("hibp"), None, client(lambda r: httpx.Response(200, text="<html>")))
+    with pytest.raises(httpx.HTTPStatusError):
+        lancer(hibp, source("hibp"), None, client(lambda r: httpx.Response(429)))

@@ -43,6 +43,25 @@ def test_primaire_officielle_verte() -> None:
     assert "source primaire officielle (CERT-FR)" in raisons
 
 
+def test_primaire_de_reference_verte() -> None:
+    couleur, raisons = fiabilite([src(niveau="reference", primaire=True, nom="Have I Been Pwned")])
+    assert couleur == "verte"
+    assert "source primaire de référence (Have I Been Pwned)" in raisons
+    assert not any("officielle" in r for r in raisons)
+
+
+def test_primaire_de_reference_contradiction_rouge() -> None:
+    sources = [src(niveau="reference", primaire=True)]
+    assert fiabilite(sources, contradiction=True)[0] == "rouge"
+
+
+def test_primaire_de_reference_geopolitique_une_seule_partie_plafonnee() -> None:
+    sources = [src("a", "reference", primaire=True, origine="média privé UA")]
+    couleur, raisons = fiabilite(sources, domaines=["geopolitique"])
+    assert couleur == "orange"
+    assert any("une seule partie" in r for r in raisons)
+
+
 def test_officiel_non_primaire_seul_orange() -> None:
     assert fiabilite([src(niveau="officiel")])[0] == "orange"
 
