@@ -1,6 +1,6 @@
-"""CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | analyse | ...
+"""CLI : python -m kalivigie_worker init-base | migrate | check | sync | ingest | connectors | ...
 
-Suite : cve | intelligence | digest | inventaire lister|ajouter|retirer | run."""
+Suite : analyse | cve | intelligence | digest | inventaire lister|ajouter|retirer | run."""
 
 from __future__ import annotations
 
@@ -13,15 +13,15 @@ from pathlib import Path
 
 import psycopg
 
+from . import initbase, migrations
 from . import inventaire as inv
-from . import migrations
 from .config import Config, ConfigError, load_config, mask_url
 from .connectors.runner import run_connectors
 from .cve import enrichir
 from .db import connect
 from .diffusion import alertes as diffusion_alertes
 from .diffusion import digest as diffusion_digest
-from .embeddings import Embedder
+from .embeddings import Embedder, etiquette_modele
 from .entites import Extracteur
 from .ingest import ingest_miniflux
 from .intelligence import RapportIntelligence, avec_budget, passer
@@ -57,6 +57,16 @@ PLAFOND_ANALYSE = 2000  # articles par passage planifié
 _embedders: dict[tuple[str, Path], Embedder] = {}
 
 
+def cmd_init_base(config: Config) -> int:
+    """Rôle applicatif, rôle et base de Miniflux (idempotent), avec la connexion propriétaire."""
+    if not config.init_base_configuree:
+        log.error("init-base exige APP_DB_PASSWORD et MINIFLUX_DB_PASSWORD")
+        return 1
+    with connect(config.database_url) as conn:
+        initbase.initialiser(conn, config.app_db_password, config.miniflux_db_password)  # type: ignore[arg-type]
+    return 0
+
+
 def cmd_migrate(config: Config) -> int:
     with connect(config.database_url) as conn:
         applied = migrations.migrate(conn, config.migrations_dir)
@@ -65,8 +75,13 @@ def cmd_migrate(config: Config) -> int:
 
 
 def cmd_check(config: Config) -> int:
+    """Sain si l'initialisation de la base (quand configurée) et les migrations sont faites."""
     with connect(config.database_url) as conn:
+        absents = initbase.manquants(conn) if config.init_base_configuree else []
         waiting = migrations.pending(conn, config.migrations_dir)
+    if absents:
+        log.error("initialisation de la base incomplète : %s", ", ".join(absents))
+        return 1
     if waiting:
         log.error("migrations en attente : %s", ", ".join(p.stem for p in waiting))
         return 1
@@ -168,7 +183,7 @@ def _boucle_analyse(
                 min(LOT_ANALYSE, restant),
                 centrer=config.centrer_corpus,
                 arbitrage=arbitrage,
-                modele=config.embedding_model,
+                modele=etiquette_modele(config.embedding_model),
                 arret=a_arreter,
             )
             cumuler(total, lot)
@@ -352,7 +367,12 @@ def _connectors_task(config: Config) -> None:
 
 def cmd_run(config: Config) -> int:
     scheduler = Scheduler()
-    install_signal_handlers(scheduler)  # avant migrate : arrêt propre
+    install_signal_handlers(scheduler)  # avant init-base et migrate : arrêt propre
+    # Sans les deux mots de passe (worker lancé hors compose sur une base déjà prête) : ignorée
+    if config.init_base_configuree:
+        cmd_init_base(config)
+    else:
+        log.info("mots de passe des rôles absents : initialisation de la base ignorée")
     cmd_migrate(config)
     if scheduler.stopped:
         log.info("arrêt demandé pendant la migration, planificateur non démarré")
@@ -378,6 +398,7 @@ def cmd_run(config: Config) -> int:
 
 
 COMMANDS = {
+    "init-base": cmd_init_base,
     "migrate": cmd_migrate,
     "check": cmd_check,
     "sync": cmd_sync,

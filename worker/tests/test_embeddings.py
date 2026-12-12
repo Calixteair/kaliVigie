@@ -13,6 +13,7 @@ from kalivigie_worker.embeddings import (
     REVISION_DEFAUT,
     Embedder,
     FakeEmbedder,
+    etiquette_modele,
     texte_article,
 )
 
@@ -52,6 +53,22 @@ def test_dockerfile_aligne_sur_les_constantes():
     assert arg("EMBEDDING_REVISION") == REVISION_DEFAUT
     assert arg("EMBEDDING_SHA256_MODELE") == EMPREINTES[FICHIER_MODELE]
     assert arg("EMBEDDING_SHA256_TOKENIZER") == EMPREINTES[FICHIER_TOKENIZER]
+    # Le build vérifie le fichier que le worker charge, sous la même révision
+    assert f'"{FICHIER_MODELE}": os.environ["EMBEDDING_SHA256_MODELE"]' in dockerfile
+    assert f'"{FICHIER_TOKENIZER}": os.environ["EMBEDDING_SHA256_TOKENIZER"]' in dockerfile
+
+
+def test_modele_sans_avx512():
+    """Le VPS de prod (Zen 2) n'a pas AVX-512 : pas la variante quantifiée avx512_vnni."""
+    assert "avx512" not in FICHIER_MODELE
+    assert re.fullmatch(r"[0-9a-f]{64}", EMPREINTES[FICHIER_MODELE])
+
+
+def test_etiquette_change_avec_le_fichier_du_modele():
+    """Les embeddings stockés sous l'ancienne étiquette seront recalculés."""
+    etiquette = etiquette_modele("intfloat/multilingual-e5-small")
+    assert etiquette == "intfloat/multilingual-e5-small:model"
+    assert etiquette != "intfloat/multilingual-e5-small"
 
 
 def test_revision_par_defaut_puis_variable(monkeypatch, tmp_path):

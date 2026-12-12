@@ -378,3 +378,56 @@ def test_tache_intelligence_transmet_l_arret(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(cli, "intelligence", lambda _c, arret, **_k: vus.append(arret()) or None)
     cli._intelligence_task(config(), lambda: True)
     assert vus == [True]
+
+
+@pytest.mark.usefixtures("restore_signals")
+def test_run_initialise_la_base_avant_les_migrations(monkeypatch: pytest.MonkeyPatch) -> None:
+    appels: list[str] = []
+
+    class FauxScheduler(cli.Scheduler):
+        def run(self) -> None:
+            appels.append("planificateur")
+
+    monkeypatch.setattr(cli, "Scheduler", FauxScheduler)
+    monkeypatch.setattr(cli, "cmd_init_base", lambda _c: appels.append("init-base") or 0)
+    monkeypatch.setattr(cli, "cmd_migrate", lambda _c: appels.append("migrate") or 0)
+    cli.cmd_run(config(app_db_password="a", miniflux_db_password="m"))  # noqa: S106
+    assert appels == ["init-base", "migrate", "planificateur"]
+
+
+@pytest.mark.usefixtures("restore_signals")
+def test_run_sans_mots_de_passe_saute_l_initialisation(monkeypatch: pytest.MonkeyPatch) -> None:
+    appels: list[str] = []
+
+    class FauxScheduler(cli.Scheduler):
+        def run(self) -> None:
+            return None
+
+    monkeypatch.setattr(cli, "Scheduler", FauxScheduler)
+    monkeypatch.setattr(cli, "cmd_init_base", lambda _c: appels.append("init-base") or 0)
+    monkeypatch.setattr(cli, "cmd_migrate", lambda _c: appels.append("migrate") or 0)
+    cli.cmd_run(config(app_db_password="a"))  # noqa: S106
+    assert appels == ["migrate"]
+
+
+def test_init_base_exige_les_deux_mots_de_passe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "connect", lambda _url: pytest.fail("aucune connexion attendue"))
+    assert cli.cmd_init_base(config()) == 1
+    assert cli.cmd_init_base(config(app_db_password="a")) == 1  # noqa: S106
+
+
+def test_init_base_passe_les_mots_de_passe(monkeypatch: pytest.MonkeyPatch) -> None:
+    recu: list[tuple[str, str]] = []
+    monkeypatch.setattr(cli, "connect", lambda _url: FausseConn())
+    monkeypatch.setattr(cli.initbase, "initialiser", lambda _c, a, m: recu.append((a, m)))
+    assert cli.cmd_init_base(config(app_db_password="a", miniflux_db_password="m")) == 0  # noqa: S106
+    assert recu == [("a", "m")]
+
+
+def test_check_echoue_si_l_initialisation_manque(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "connect", lambda _url: FausseConn())
+    monkeypatch.setattr(cli.initbase, "manquants", lambda _c: ["rôle miniflux"])
+    monkeypatch.setattr(cli.migrations, "pending", lambda _c, _d: [])
+    assert cli.cmd_check(config(app_db_password="a", miniflux_db_password="m")) == 1  # noqa: S106
+    # Sans mots de passe configurés, l'initialisation n'est pas exigée
+    assert cli.cmd_check(config()) == 0

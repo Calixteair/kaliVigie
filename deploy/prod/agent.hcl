@@ -32,6 +32,9 @@ template_config {
   static_secret_render_interval = "1h"
 }
 
+# Réglages ajustables sans nouvelle version (« setup-bao.sh set NOM », puis bao-deploy.sh kalivigie) :
+# LLM_BUDGET_MENSUEL_USD, SEUIL_IMPORTANT, SEUIL_MAJEUR, NIVEAU_PAR_DEFAUT, DIGEST_HEURE et les
+# LLM_MODELE_*. Absents ou vides, le compose applique ses défauts (${VAR:-défaut}).
 # MINIFLUX_API_KEY (secret .../app) : clé créée dans l'interface de Miniflux puis posée par
 # « setup-bao.sh set MINIFLUX_API_KEY » ; rendue vide tant qu'elle n'existe pas.
 template {
@@ -56,6 +59,15 @@ NVD_API_KEY={{ or .Data.data.NVD_API_KEY "" }}
 NTFY_URL={{ or .Data.data.NTFY_URL "" }}
 NTFY_TOKEN={{ or .Data.data.NTFY_TOKEN "" }}
 DIGEST_HEURE={{ or .Data.data.DIGEST_HEURE "" }}
+LLM_BUDGET_MENSUEL_USD={{ or .Data.data.LLM_BUDGET_MENSUEL_USD "" }}
+SEUIL_IMPORTANT={{ or .Data.data.SEUIL_IMPORTANT "" }}
+SEUIL_MAJEUR={{ or .Data.data.SEUIL_MAJEUR "" }}
+NIVEAU_PAR_DEFAUT={{ or .Data.data.NIVEAU_PAR_DEFAUT "" }}
+LLM_MODELE_JUGE={{ or .Data.data.LLM_MODELE_JUGE "" }}
+LLM_MODELE_RESUME={{ or .Data.data.LLM_MODELE_RESUME "" }}
+LLM_MODELE_FIDELITE={{ or .Data.data.LLM_MODELE_FIDELITE "" }}
+LLM_MODELE_TRI={{ or .Data.data.LLM_MODELE_TRI "" }}
+LLM_MODELE_RELECTURE={{ or .Data.data.LLM_MODELE_RELECTURE "" }}
 SMTP_HOST={{ or .Data.data.SMTP_HOST "" }}
 SMTP_PORT={{ or .Data.data.SMTP_PORT "" }}
 SMTP_USER={{ or .Data.data.SMTP_USER "" }}

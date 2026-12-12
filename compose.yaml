@@ -1,12 +1,15 @@
 # Compose de développement (PC). La prod est dans deploy/prod/compose.yaml.
 #
 #   docker compose up -d db               base seule (127.0.0.1:5435), puis le worker et « pnpm dev » à la main
-#   docker compose up -d db miniflux      + Miniflux (http://127.0.0.1:8095, admin / admin-dev-seulement)
+#   docker compose up -d db miniflux      + Miniflux (http://127.0.0.1:8095, admin / admin-dev-seulement) ;
+#                                         démarre aussi le worker, qui crée la base de Miniflux (init-base)
 #   docker compose --profile app up -d    tout : worker et app construits depuis leurs Dockerfile
 #                                         (app sur http://localhost:3010)
+# Ordre, comme en prod : db, puis worker sain (init-base et migrations), puis miniflux et app.
 #
 # Valeurs de dev uniquement, sans rien de sensible : tout n'écoute que sur 127.0.0.1.
-# La base « miniflux » et le rôle applicatif kalivigie_app sont créés au premier démarrage par db/init/.
+# La base « miniflux » et le rôle applicatif kalivigie_app sont créés au premier démarrage par db/init/
+# (volume vide) et, dans tous les cas, par « init-base » du worker : même résultat, idempotent.
 # Pour travailler hors conteneur, DATABASE_URL=postgres://kalivigie:kalivigie@127.0.0.1:5435/kalivigie
 name: kalivigie-dev
 
@@ -39,6 +42,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # Le worker crée le rôle et la base « miniflux » (init-base) avant ses migrations
+      worker:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgres://miniflux:miniflux@db:5432/miniflux?sslmode=disable
       RUN_MIGRATIONS: "1"
@@ -62,7 +68,6 @@ services:
       start_period: 20s
 
   worker:
-    profiles: [app]
     build:
       # Contexte = racine : l'image embarque db/migrations et packs/
       context: .
@@ -74,6 +79,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://kalivigie:kalivigie@db:5432/kalivigie
+      # init-base : mots de passe des rôles kalivigie_app et miniflux (mêmes valeurs que db/init/)
+      APP_DB_PASSWORD: kalivigie_app
+      MINIFLUX_DB_PASSWORD: miniflux
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MINIFLUX_URL: http://miniflux:8080
       # Sans clé d'API, le worker s'authentifie avec le compte admin de dev de Miniflux (ci-dessus)
@@ -126,10 +134,10 @@ services:
     cpus: 1.0
     healthcheck:
       test: ["CMD", "python", "-m", "kalivigie_worker", "check"]
-      interval: 30s
+      interval: 5s
       timeout: 10s
-      retries: 3
-      start_period: 30s
+      retries: 6
+      start_period: 20s
 
   app:
     profiles: [app]
@@ -138,6 +146,9 @@ services:
     container_name: kalivigie-dev-app
     depends_on:
       db:
+        condition: service_healthy
+      # Le worker crée le rôle kalivigie_app (init-base) et applique les migrations
+      worker:
         condition: service_healthy
     environment:
       # Identifiants hors de l'URL : postgres.js complète avec PGUSER et PGPASSWORD

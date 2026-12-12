@@ -5,8 +5,9 @@
 # au premier déploiement (tag signé). Idempotent. N'affiche aucun secret.
 # MINIFLUX_API_KEY : emplacement vide à la création ; la clé ne naît que dans l'interface de Miniflux
 # (Réglages > Clés d'API), puis se pose avec « set MINIFLUX_API_KEY » (voir README.md).
-# Ne crée pas les clés de service (MINIFLUX_API_KEY, OPENROUTER_API_KEY, NVD_API_KEY, NTFY_*, DIGEST_HEURE, SMTP_*, KEYCLOAK_*) :
-# gardées à chaque relance. Seules KEYCLOAK_* sont requises par le compose de la prod (P6). Pour en poser une, saisie masquée au terminal (ssh -t),
+# Ne crée pas les clés de service (MINIFLUX_API_KEY, OPENROUTER_API_KEY, NVD_API_KEY, NTFY_*, DIGEST_HEURE, SMTP_*, KEYCLOAK_*)
+# ni les réglages ajustables (LLM_BUDGET_MENSUEL_USD, SEUIL_IMPORTANT, SEUIL_MAJEUR, NIVEAU_PAR_DEFAUT, LLM_MODELE_*) :
+# gardés à chaque relance. Seules KEYCLOAK_* sont requises par le compose de la prod (P6). Pour en poser une, saisie masquée au terminal (ssh -t),
 # jamais dans un fichier ni dans l'historique : ajouter « set NOM » après le script.
 # La commande exacte (accès SSH, élévation, source du token) est dans le dépôt d'infra privé.
 #   ssh -t <hôte> ... setup-bao set OPENROUTER_API_KEY
@@ -14,7 +15,7 @@ set -eu
 export BAO_ADDR=http://127.0.0.1:8200; read -r BAO_TOKEN; export BAO_TOKEN
 STACK=kalivigie
 # Clés facultatives de secret/kalivigie/prod/app : le worker, l'app et le compose les acceptent vides
-OPTIONNELLES="MINIFLUX_API_KEY OPENROUTER_API_KEY NVD_API_KEY NTFY_URL NTFY_TOKEN DIGEST_HEURE SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD MAIL_FROM KEYCLOAK_ISSUER KEYCLOAK_CLIENT_ID KEYCLOAK_CLIENT_SECRET"
+OPTIONNELLES="MINIFLUX_API_KEY OPENROUTER_API_KEY NVD_API_KEY NTFY_URL NTFY_TOKEN DIGEST_HEURE SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD MAIL_FROM KEYCLOAK_ISSUER KEYCLOAK_CLIENT_ID KEYCLOAK_CLIENT_SECRET LLM_BUDGET_MENSUEL_USD SEUIL_IMPORTANT SEUIL_MAJEUR NIVEAU_PAR_DEFAUT LLM_MODELE_JUGE LLM_MODELE_RESUME LLM_MODELE_FIDELITE LLM_MODELE_TRI LLM_MODELE_RELECTURE"
 # Alphanumérique seulement : les mots de passe entrent dans des URL sans échappement
 rnd() { openssl rand -base64 96 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 # Contenu d'un secret en JSON. « {} » seulement si le secret n'existe pas encore ; toute autre
@@ -46,7 +47,7 @@ fi
 PG=$(lire postgres); MF=$(lire miniflux); APP=$(lire app)
 
 echo "== 1. secret/$STACK/prod/postgres"
-# APP_DB_PASSWORD : mot de passe du rôle kalivigie_app (créé à la main, voir README.md)
+# APP_DB_PASSWORD : mot de passe du rôle kalivigie_app (créé par le worker au démarrage : init-base)
 jq -n --arg p "$(keep "$PG" POSTGRES_PASSWORD "$(rnd 32)")" --arg a "$(keep "$PG" APP_DB_PASSWORD "$(rnd 32)")" \
   '{POSTGRES_DB:"kalivigie", POSTGRES_USER:"kalivigie", POSTGRES_PASSWORD:$p, APP_DB_PASSWORD:$a}' \
   | bao kv put -mount=secret $STACK/prod/postgres - >/dev/null

@@ -69,8 +69,10 @@ uv pip compile pyproject.toml --extra dev --generate-hashes --python-version 3.1
 Moteur : ONNX Runtime + `tokenizers` + `huggingface_hub` (pas de torch ni de sentence-transformers) sur
 `intfloat/multilingual-e5-small` (export ONNX officiel du dépôt, 384 dimensions, préfixe `passage: `).
 Tout vient de PyPI : aucun index supplémentaire, les fichiers verrouillés se regénèrent comme
-ci-dessus. Le modèle est l'export ONNX **quantifié int8** (`onnx/model_qint8_avx512_vnni.onnx`,
-118 Mo, plus `tokenizer.json`, 17 Mo) ; le dépôt entier ferait 470 Mo, il n'est pas téléchargé.
+ci-dessus. Le modèle est l'export ONNX **fp32** (`onnx/model.onnx`, 470 Mo, plus `tokenizer.json`, 17 Mo) :
+le dépôt n'a pas de variante quantifiée AVX2, et la seule quantifiée (`model_qint8_avx512_vnni.onnx`)
+vise l'AVX-512, absent du VPS de prod (EPYC Rome). L'étiquette stockée dans `articles.embedding_modele`
+nomme le fichier : changer de fichier fait recalculer les embeddings.
 
 Variables : `EMBEDDING_MODEL` (défaut ci-dessus), `EMBEDDING_REVISION` (commit du dépôt Hugging Face,
 défaut `REVISION_DEFAUT` dans `embeddings.py`), `EMBEDDING_CACHE` (dossier du modèle ; `/app/models`

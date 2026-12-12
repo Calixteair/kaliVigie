@@ -5,19 +5,19 @@ RUN python -m venv /opt/venv
 COPY worker/requirements.txt /src/requirements.txt
 RUN /opt/venv/bin/pip install --require-hashes -r /src/requirements.txt
 # Modèle d'embeddings (ONNX) embarqué au build : aucun téléchargement au démarrage. Il est avant
-# le code du worker pour que la couche (118 Mo) reste en cache tant que le modèle ne change pas.
+# le code du worker pour que la couche (470 Mo) reste en cache tant que le modèle ne change pas.
 # Révision et empreintes sha256 sont ceux de worker/kalivigie_worker/embeddings.py (un test les
 # compare) ; une empreinte différente fait échouer le build.
 ARG EMBEDDING_MODEL=intfloat/multilingual-e5-small
 ARG EMBEDDING_REVISION=614241f622f53c4eeff9890bdc4f31cfecc418b3
-ARG EMBEDDING_SHA256_MODELE=dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88
+ARG EMBEDDING_SHA256_MODELE=ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665
 ARG EMBEDDING_SHA256_TOKENIZER=0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39
 RUN /opt/venv/bin/python - <<'PYTHON'
 import hashlib, os, sys
 from huggingface_hub import hf_hub_download
 
 attendu = {
-    "onnx/model_qint8_avx512_vnni.onnx": os.environ["EMBEDDING_SHA256_MODELE"],
+    "onnx/model.onnx": os.environ["EMBEDDING_SHA256_MODELE"],
     "onnx/tokenizer.json": os.environ["EMBEDDING_SHA256_TOKENIZER"],
 }
 for fichier, empreinte in attendu.items():

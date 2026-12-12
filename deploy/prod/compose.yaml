@@ -44,13 +44,17 @@ services:
     mem_reservation: 256m
     cpus: 1.0
 
-  # Collecte des flux. Sa base « miniflux » et son rôle sont créés une fois à la main (README.md).
+  # Collecte des flux. Sa base « miniflux » et son rôle sont créés par le worker (init-base) :
+  # Miniflux démarre donc après lui. Ordre : db, puis worker sain, puis miniflux et app.
   miniflux:
     <<: *hardened
     image: miniflux/miniflux:2.3.6
     container_name: kalivigie-miniflux
     depends_on:
       db:
+        condition: service_healthy
+      # Le worker crée le rôle et la base « miniflux » avant ses migrations et n'est sain qu'après
+      worker:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://miniflux:${MINIFLUX_DB_PASSWORD:?err}@kalivigie-db:5432/miniflux?sslmode=disable
@@ -84,7 +88,11 @@ services:
       db:
         condition: service_healthy
     environment:
+      # Propriétaire (superuser du conteneur postgres) : au démarrage, init-base crée les rôles
+      # kalivigie_app et miniflux et la base miniflux, puis les migrations s'appliquent
       DATABASE_URL: postgres://${POSTGRES_USER:?err}:${POSTGRES_PASSWORD:?err}@kalivigie-db:5432/${POSTGRES_DB:?err}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?err}
+      MINIFLUX_DB_PASSWORD: ${MINIFLUX_DB_PASSWORD:?err}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MINIFLUX_URL: http://kalivigie-miniflux:8080
       # Clé d'API créée dans l'interface de Miniflux, posée dans OpenBao (README.md, étape 6)
@@ -133,7 +141,14 @@ services:
       - internal
       # Sortie vers OpenRouter, ntfy et le SMTP (le réseau internal n'en a pas)
       - egress
-    # Le healthcheck est celui de l'image (python -m kalivigie_worker check)
+    # Sain quand init-base et les migrations sont faites (check) : miniflux et app l'attendent.
+    # Premier contrôle plus tôt que dans l'image (60 s) : stack-sync attend 180 s au plus.
+    healthcheck:
+      test: ["CMD", "python", "-m", "kalivigie_worker", "check"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
     mem_limit: 1536m
     mem_reservation: 512m
     cpus: 1.0
@@ -145,7 +160,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      # Le worker applique les migrations à son démarrage et n'est sain qu'après : l'app attend
+      # Le worker initialise la base (rôle kalivigie_app) et applique les migrations avant d'être
+      # sain : l'app attend
       worker:
         condition: service_healthy
     environment:

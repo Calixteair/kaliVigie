@@ -12,11 +12,16 @@ from pathlib import Path
 from typing import Any
 
 DIMENSION = 384
-TAILLE_LOT = 8  # 32 dépasse 1536 Mo avec des textes de 512 jetons (docs/p2-reglage.md, Performance)
+# Lots de 4 : en fp32, 300 textes de ~400 jetons plafonnent à 1,18 Go (1,34 Go à 8), sous la
+# limite de 1536 Mo, et vont aussi vite ; 32 dépasse la limite (docs/p2-reglage.md, Performance)
+TAILLE_LOT = 4
 MAX_TOKENS = 512
 MAX_CONTENU = 1500
-# Export ONNX quantifié int8 (118 Mo) : 2,4x plus rapide que fp32, cos >= 0,99 avec la version fp32.
-FICHIER_MODELE = "onnx/model_qint8_avx512_vnni.onnx"
+# Export ONNX fp32 (470 Mo), le seul du dépôt sans instructions AVX-512 : le VPS de prod (EPYC Rome,
+# Zen 2) n'a que AVX2, et la variante quantifiée `model_qint8_avx512_vnni.onnx` (118 Mo, ~1,2x plus
+# rapide sur un CPU AVX-512) y serait exécutée par un chemin de repli. Le dépôt n'a pas de variante
+# AVX2 (voir docs/p2-contrat.md). Cosinus entre les deux : 0,995 en moyenne par texte.
+FICHIER_MODELE = "onnx/model.onnx"
 FICHIER_TOKENIZER = "onnx/tokenizer.json"
 FICHIERS = (FICHIER_MODELE, FICHIER_TOKENIZER)
 # Révision (commit) du dépôt Hugging Face : le build et l'exécution (hors ligne) lisent la même, une
@@ -25,9 +30,15 @@ FICHIERS = (FICHIER_MODELE, FICHIER_TOKENIZER)
 # Changer de modèle : EMBEDDING_REVISION (et les ARG du Dockerfile), jamais « main ».
 REVISION_DEFAUT = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 EMPREINTES = {
-    FICHIER_MODELE: "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+    FICHIER_MODELE: "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
     FICHIER_TOKENIZER: "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
 }
+
+
+def etiquette_modele(modele: str) -> str:
+    """Valeur de `articles.embedding_modele` : dépôt et fichier ONNX, car la variante change les
+    vecteurs (changer de fichier fait recalculer les embeddings des articles déjà analysés)."""
+    return f"{modele}:{Path(FICHIER_MODELE).stem}"
 
 
 def texte_article(titre: str, contenu: str | None) -> str:

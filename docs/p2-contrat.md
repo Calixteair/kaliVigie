@@ -18,8 +18,8 @@ Complète `docs/p0-contrat.md` et `docs/p1-contrat.md`. Objectif de P2 : chaque 
 - Texte encodé : titre + saut de ligne + début du contenu (environ 1 500 caractères ; le modèle tronque à 512 tokens). Un article au contenu vide est encodé sur son titre seul.
 - Vecteurs **normalisés** (norme 1) : le cosinus devient un produit scalaire.
 - Le modèle est **intégré à l'image** au build (aucun téléchargement au démarrage). En dev hors conteneur, il est mis en cache dans `EMBEDDING_CACHE` (vide = cache Hugging Face par défaut).
-- Moteur retenu : ONNX Runtime, export int8 `onnx/model_qint8_avx512_vnni.onnx` (118 Mo), **épinglé** sur la révision `EMBEDDING_REVISION` (défaut `614241f6…`) avec vérification sha256 du modèle et du tokenizer au build.
-- Encodage par lots de **8** (`TAILLE_LOT`) : un lot de 32 sur des textes longs dépasse la limite de 1,5 Go (OOM). Pic mesuré à 8 : environ 1,05 Go (`docs/p2-reglage.md`, Performance).
+- Moteur retenu : ONNX Runtime, export fp32 `onnx/model.onnx` (470 Mo ; le VPS de prod n'a pas d'AVX-512 et le dépôt n'a pas de variante quantifiée AVX2), **épinglé** sur la révision `EMBEDDING_REVISION` (défaut `614241f6…`) avec vérification sha256 du modèle et du tokenizer au build.
+- Encodage par lots de **4** (`TAILLE_LOT`) : un lot de 32 sur des textes longs dépasse la limite de 1,5 Go (OOM). Pic mesuré avec le modèle fp32 sur 300 articles, un seul CPU : 1,18 Go à 4, 1,34 Go à 8 (`docs/p2-reglage.md`, Performance, mesures antérieures sur le modèle quantifié).
 
 ## Entités
 

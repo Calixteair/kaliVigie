@@ -63,6 +63,9 @@ class Config:
     smtp_user: str | None = None
     smtp_password: str | None = None
     mail_from: str | None = None
+    # Mots de passe des rôles créés par `init-base` ; absents : l'initialisation est ignorée
+    app_db_password: str | None = None
+    miniflux_db_password: str | None = None
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
     embedding_cache: Path | None = None  # None : cache par défaut de Hugging Face
     seuil_similarite: float = DEFAULT_SEUIL
@@ -90,6 +93,11 @@ class Config:
     digest_heure: int = DEFAULT_DIGEST_HEURE
     origine_app: str | None = None  # adresse publique de l'app : liens des mails et des ntfy
     dev: bool = False  # KALIVIGIE_DEV=1 : autorise les commandes destructives (--reinitialiser)
+
+    @property
+    def init_base_configuree(self) -> bool:
+        """Les deux mots de passe de rôles sont connus : `init-base` peut s'exécuter."""
+        return bool(self.app_db_password and self.miniflux_db_password)
 
     def __repr__(self) -> str:
         return f"Config(database_url={mask_url(self.database_url)!r}, log_level={self.log_level!r})"
@@ -319,6 +327,13 @@ def _notifications(env: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _roles_base(env: Mapping[str, str]) -> dict[str, Any]:
+    return {
+        "app_db_password": _opt(env, "APP_DB_PASSWORD"),
+        "miniflux_db_password": _opt(env, "MINIFLUX_DB_PASSWORD"),
+    }
+
+
 def _miniflux(env: Mapping[str, str]) -> dict[str, Any]:
     return {
         "miniflux_url": _opt(env, "MINIFLUX_URL"),
@@ -344,6 +359,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         embedding_cache=Path(cache) if cache else None,
         dev=_booleen(env, "KALIVIGIE_DEV", False),
         **_miniflux(env),
+        **_roles_base(env),
         **_notifications(env),
         **_llm(env),
         **_analyse(env),
