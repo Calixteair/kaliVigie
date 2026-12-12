@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>kaliVigie, la lampe de la vigie</title>
+  <rect width="512" height="512" rx="96" fill="#1c1812"/>
+  <g fill="none" stroke="#e0b94a" stroke-width="22" stroke-linecap="round" opacity="0.55">
+    <path d="M256 92v34M141 140l24 24M371 140l-24 24M92 256h34M420 256h-34"/>
+  </g>
+  <path d="M196 292a60 60 0 1 1 120 0c0 22-12 34-22 46h-76c-10-12-22-24-22-46z" fill="#e0b94a"/>
+  <rect x="214" y="352" width="84" height="22" rx="11" fill="#f6f1e6"/>
+  <rect x="226" y="386" width="60" height="22" rx="11" fill="#f6f1e6"/>
+</svg>

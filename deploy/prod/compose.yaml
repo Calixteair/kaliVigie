@@ -142,6 +142,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # Le worker applique les migrations à son démarrage et n'est sain qu'après : l'app attend
+      worker:
+        condition: service_healthy
     environment:
       # kalivigie-db et pas db : sur nginx-reverse-proxy, « db » désigne aussi npm-db
       # Rôle applicatif sans DDL (le worker, lui, garde le propriétaire pour les migrations)
@@ -150,11 +153,14 @@ services:
       # Derrière NPM : adresse réelle du client
       ADDRESS_HEADER: x-forwarded-for
       XFF_DEPTH: 1
-      # Keycloak reste optionnel en P0 : passer en :?err en P6
-      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
-      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
-      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      # Connexion OIDC (README.md, étape Keycloak) ; DEV_AUTH_BYPASS n'a pas sa place ici (l'app refuse de démarrer)
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?err}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:?err}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?err}
       SESSION_SECRET: ${SESSION_SECRET:?err}
+      # Mêmes seuils que le worker (niveaux important et majeur)
+      SEUIL_IMPORTANT: ${SEUIL_IMPORTANT:-0.4}
+      SEUIL_MAJEUR: ${SEUIL_MAJEUR:-0.7}
     tmpfs:
       - /tmp
     networks:

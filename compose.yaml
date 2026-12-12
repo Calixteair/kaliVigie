@@ -136,6 +136,13 @@ services:
       PGUSER: kalivigie_app
       PGPASSWORD: kalivigie_app
       ORIGIN: http://localhost:3010
+      # L'image fixe NODE_ENV=production, qui refuse DEV_AUTH_BYPASS : en dev on le relâche
+      NODE_ENV: development
+      # Dev seulement : connecte l'utilisateur local « dev » sans Keycloak (refusé si NODE_ENV=production)
+      DEV_AUTH_BYPASS: "1"
+      # Mêmes seuils que le worker (niveaux important et majeur)
+      SEUIL_IMPORTANT: ${SEUIL_IMPORTANT:-0.4}
+      SEUIL_MAJEUR: ${SEUIL_MAJEUR:-0.7}
     ports:
       - "127.0.0.1:3010:3000"
 

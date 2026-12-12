@@ -6,7 +6,7 @@
 # MINIFLUX_API_KEY : emplacement vide à la création ; la clé ne naît que dans l'interface de Miniflux
 # (Réglages > Clés d'API), puis se pose avec « set MINIFLUX_API_KEY » (voir README.md).
 # Ne crée pas les clés de service (MINIFLUX_API_KEY, OPENROUTER_API_KEY, NVD_API_KEY, NTFY_*, SMTP_*, KEYCLOAK_*) :
-# facultatives, gardées à chaque relance. Pour en poser une, saisie masquée au terminal (ssh -t),
+# gardées à chaque relance. Seules KEYCLOAK_* sont requises par le compose de la prod (P6). Pour en poser une, saisie masquée au terminal (ssh -t),
 # jamais dans un fichier ni dans l'historique : ajouter « set NOM » après le script.
 # La commande exacte (accès SSH, élévation, source du token) est dans le dépôt d'infra privé.
 #   ssh -t <hôte> ... setup-bao set OPENROUTER_API_KEY
@@ -77,5 +77,8 @@ ls -l /etc/bao/$STACK | awk 'NR>1 {print $1, $5, $NF}'
 echo "== 5. reste à poser à la main"
 for k in MINIFLUX_API_KEY OPENROUTER_API_KEY; do
   [ -n "$(keep "$APP" "$k" "")" ] || echo "  $k absente (P1 / P3) : setup-bao.sh set $k"
+done
+for k in KEYCLOAK_ISSUER KEYCLOAK_CLIENT_ID KEYCLOAK_CLIENT_SECRET; do
+  [ -n "$(keep "$APP" "$k" "")" ] || echo "  $k absente (P6, obligatoire pour déployer l'app) : setup-bao.sh set $k"
 done
 [ -n "$(keep "$APP" MINIFLUX_API_KEY "")" ] || echo "  (MINIFLUX_API_KEY : créer d'abord la clé dans l'interface de Miniflux, voir README.md)"

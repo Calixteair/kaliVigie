@@ -1,0 +1,80 @@
+/* Jetons de design de kaliVigie : « La lampe de la vigie ».
+   Tout est en OKLCH. light-dark() suit color-scheme : le thème suit le système. */
+
+@font-face {
+	font-family: 'Schibsted Grotesk';
+	src: url('/fonts/SchibstedGrotesk.woff2') format('woff2');
+	font-weight: 400 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Spline Sans Mono';
+	src: url('/fonts/SplineSansMono.woff2') format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+
+:root {
+	color-scheme: light dark;
+
+	/* Neutres teintés vers l'ocre (teinte 70 à 85, chroma 0,006 à 0,014) */
+	--bg: light-dark(oklch(0.972 0.009 85), oklch(0.185 0.01 70));
+	--surface: light-dark(oklch(0.989 0.006 85), oklch(0.225 0.011 70));
+	--surface-2: light-dark(oklch(0.945 0.011 85), oklch(0.275 0.012 70));
+	--line: light-dark(oklch(0.885 0.012 82), oklch(0.325 0.012 70));
+	--line-fort: light-dark(
+		oklch(0.62 0.014 78),
+		oklch(0.57 0.014 72)
+	); /* bordure de composant : 3:1 minimum */
+	--ink: light-dark(oklch(0.25 0.012 70), oklch(0.935 0.008 85));
+	--ink-2: light-dark(oklch(0.45 0.014 70), oklch(0.75 0.012 80));
+
+	/* Accent ocre : le nouveau, la sélection, l'action. Au plus 10 % de l'écran. */
+	--accent: light-dark(oklch(0.49 0.1 85), oklch(0.82 0.125 88));
+	--accent-fill: light-dark(oklch(0.72 0.135 86), oklch(0.8 0.13 88));
+	--accent-wash: light-dark(oklch(0.952 0.032 88), oklch(0.27 0.035 82));
+	--mark: light-dark(oklch(0.9 0.095 92), oklch(0.42 0.075 85));
+	--accent-line: light-dark(oklch(0.8 0.09 86), oklch(0.5 0.08 84));
+	--on-accent: light-dark(oklch(0.2 0.02 80), oklch(0.2 0.02 80));
+
+	/* Fiabilité : désaturée, teintes écartées de l'accent (ocre 88, à confirmer 42, fragile 12, fiable 152) */
+	--ok: light-dark(oklch(0.45 0.09 152), oklch(0.79 0.1 152));
+	--warn: light-dark(oklch(0.5 0.13 42), oklch(0.8 0.11 50));
+	--bad: light-dark(oklch(0.47 0.135 12), oklch(0.77 0.115 14));
+	--nd: var(--ink-2);
+
+	/* Espacement, base 4 */
+	--s1: 0.25rem;
+	--s2: 0.5rem;
+	--s3: 0.75rem;
+	--s4: 1rem;
+	--s5: 1.5rem;
+	--s6: 2rem;
+	--s7: 3rem;
+
+	/* Échelle typographique fixe (produit) */
+	--t-xs: 0.75rem;
+	--t-meta: 0.8125rem;
+	--t-body: 0.9375rem;
+	--t-titre: 1.0625rem;
+	--t-h1: 1.4375rem;
+	--lh-body: 1.5;
+
+	--rayon: 6px;
+	--rayon-g: 10px;
+	--barre-h: 3.25rem;
+	--ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+	--ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+	--focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+	--police: 'Schibsted Grotesk', system-ui, sans-serif;
+	--mono: 'Spline Sans Mono', ui-monospace, monospace;
+}
+
+@media (max-width: 760px) {
+	:root {
+		--t-body: 1rem;
+		--t-titre: 1.125rem;
+		--t-h1: 1.5rem;
+	}
+}
