@@ -31,6 +31,7 @@ NIVEAUX_VEILLE = ("tout", "important", "majeur")
 DEFAULT_NIVEAU = "important"  # niveau retenu s'il n'y a aucun utilisateur
 DEFAULT_NVD_BUDGET_S = 180.0  # durée maximale de l'enrichissement NVD d'un passage
 DEFAULT_INTELLIGENCE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'intelligence
+DEFAULT_DIGEST_HEURE = 7  # heure de Paris à partir de laquelle le digest du jour part
 DEFAULT_ANALYSE_BUDGET_S = 600.0  # durée maximale d'un passage planifié de l'analyse
 # Cosinus bruts des e5 : 0,80 à 0,87 entre textes sans rapport. Sans recentrage, un seuil
 # candidat plus bas enverrait presque tout au juge LLM (coût, latence).
@@ -56,7 +57,7 @@ class Config:
     packs_dir: Path = _ROOT / "packs"
     openrouter_api_key: str | None = None
     ntfy_url: str | None = None
-    ntfy_topic: str | None = None
+    ntfy_token: str | None = None  # jeton d'accès ntfy, facultatif
     smtp_host: str | None = None
     smtp_port: int | None = None
     smtp_user: str | None = None
@@ -86,6 +87,8 @@ class Config:
     intelligence_budget_s: float = DEFAULT_INTELLIGENCE_BUDGET_S
     nvd_api_key: str | None = None  # optionnelle : relève la limite NVD de 5 à 50 requêtes / 30 s
     nvd_budget_s: float = DEFAULT_NVD_BUDGET_S
+    digest_heure: int = DEFAULT_DIGEST_HEURE
+    origine_app: str | None = None  # adresse publique de l'app : liens des mails et des ntfy
     dev: bool = False  # KALIVIGIE_DEV=1 : autorise les commandes destructives (--reinitialiser)
 
     def __repr__(self) -> str:
@@ -280,10 +283,34 @@ def _intelligence(env: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _url_http(env: Mapping[str, str], key: str) -> str | None:
+    """URL http(s) sans identifiants ni requête, sans « / » final ; None si absente."""
+    raw = _opt(env, key)
+    if raw is None:
+        return None
+    parts = urlsplit(raw)
+    if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username:
+        raise ConfigError(f"{key} doit être une URL http(s) sans identifiants")
+    if parts.query or parts.fragment:
+        raise ConfigError(f"{key} ne doit contenir ni requête ni fragment")
+    return raw.rstrip("/")
+
+
+def _heure(env: Mapping[str, str]) -> int:
+    raw = _opt(env, "DIGEST_HEURE")
+    if raw is None:
+        return DEFAULT_DIGEST_HEURE
+    if not raw.isascii() or not raw.isdigit() or not 0 <= int(raw) <= 23:
+        raise ConfigError("DIGEST_HEURE doit être un entier entre 0 et 23 (heure de Paris)")
+    return int(raw)
+
+
 def _notifications(env: Mapping[str, str]) -> dict[str, Any]:
     return {
-        "ntfy_url": _opt(env, "NTFY_URL"),
-        "ntfy_topic": _opt(env, "NTFY_TOPIC"),
+        "ntfy_url": _url_http(env, "NTFY_URL"),
+        "ntfy_token": _opt(env, "NTFY_TOKEN"),
+        "digest_heure": _heure(env),
+        "origine_app": _url_http(env, "ORIGINE_APP"),
         "smtp_host": _opt(env, "SMTP_HOST"),
         "smtp_port": _parse_port(_opt(env, "SMTP_PORT")),
         "smtp_user": _opt(env, "SMTP_USER"),

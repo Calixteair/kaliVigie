@@ -108,6 +108,16 @@ services:
       NIVEAU_PAR_DEFAUT: ${NIVEAU_PAR_DEFAUT:-important}
       INTELLIGENCE_BUDGET_SECONDES: ${INTELLIGENCE_BUDGET_SECONDES:-600}
       NVD_BUDGET_SECONDES: ${NVD_BUDGET_SECONDES:-180}
+      # Diffusion (P5) : heure du digest (Paris), adresse de l'app (liens), ntfy et SMTP, facultatifs
+      DIGEST_HEURE: ${DIGEST_HEURE:-7}
+      ORIGINE_APP: ${ORIGINE_APP:-http://localhost:3010}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       # Dev seulement, absent de la prod : autorise les commandes destructives (analyse --reinitialiser)
       KALIVIGIE_DEV: "1"
     # Mêmes plafonds qu'en prod (deploy/prod/compose.yaml) : la mémoire se règle ici, pas en prod

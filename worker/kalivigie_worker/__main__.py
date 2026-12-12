@@ -1,6 +1,6 @@
 """CLI : python -m kalivigie_worker migrate | check | sync | ingest | connectors | analyse | ...
 
-Suite : cve | intelligence | inventaire lister|ajouter|retirer | run."""
+Suite : cve | intelligence | digest | inventaire lister|ajouter|retirer | run."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from .config import Config, ConfigError, load_config, mask_url
 from .connectors.runner import run_connectors
 from .cve import enrichir
 from .db import connect
+from .diffusion import alertes as diffusion_alertes
+from .diffusion import digest as diffusion_digest
 from .embeddings import Embedder
 from .entites import Extracteur
 from .ingest import ingest_miniflux
@@ -47,6 +49,7 @@ INGEST_INTERVAL = 900.0
 CONNECTORS_INTERVAL = 3600.0
 ANALYSE_INTERVAL = 300.0
 INTELLIGENCE_INTERVAL = 600.0
+DIGEST_INTERVAL = 600.0  # l'heure d'envoi est contrôlée à chaque passage, pas par la période
 SOMMEIL_INTERVAL = 3600.0
 LOT_ANALYSE = 200
 PLAFOND_ANALYSE = 2000  # articles par passage planifié
@@ -207,7 +210,18 @@ def intelligence(
     """Un passage d'intelligence : évolution, fiabilité, synthèse, relecture."""
     packs = load_packs(config.packs_dir)
     with connect(config.database_url) as conn:
-        return passer(conn, config, packs, arret, limite=limite)
+        rapport = passer(conn, config, packs, arret, limite=limite)
+        if not rapport.ignore:
+            _alertes(conn, config)
+        return rapport
+
+
+def _alertes(conn: psycopg.Connection, config: Config) -> None:
+    """Alertes des sujets devenus urgents ; une panne n'invalide pas le passage."""
+    try:
+        diffusion_alertes.alerter(conn, config)
+    except psycopg.Error as exc:
+        log.warning("alertes : échec (%s)", type(exc).__name__)
 
 
 def cmd_intelligence(config: Config, limite: int | None = None) -> int:
@@ -222,6 +236,27 @@ def cmd_cve(config: Config) -> int:
         rapport = enrichir(conn, config)
     print(rapport)
     return 1 if rapport.echecs else 0
+
+
+def cmd_digest(
+    config: Config,
+    user: int | None = None,
+    force: bool = False,
+    apercu: bool = False,
+    sortie: Path | None = None,
+) -> int:
+    """Digest du matin : envoie les digests dus, ou `--force --user ID`, ou `--apercu` (fichier)."""
+    with connect(config.database_url) as conn:
+        if apercu and user is not None:
+            fichier = sortie or Path(f"digest-apercu-{user}.html")
+            if diffusion_digest.apercu(conn, config, user, fichier) is None:
+                print("digest vide : rien à écrire")
+            else:
+                print(f"aperçu écrit : {fichier}")
+            return 0
+        rapport = diffusion_digest.envoyer_digests(conn, config, user_id=user, force=force)
+    print(rapport)
+    return 1 if rapport.erreurs else 0
 
 
 def _action_inventaire(
@@ -293,6 +328,11 @@ def _intelligence_task(config: Config, arret: Callable[[], bool]) -> None:
     intelligence(config, arret)
 
 
+def _digest_task(config: Config) -> None:
+    with connect(config.database_url) as conn:
+        diffusion_digest.envoyer_digests(conn, config)
+
+
 def _sync_task(config: Config) -> None:
     cmd_sync(config)
 
@@ -329,6 +369,7 @@ def cmd_run(config: Config) -> int:
         INTELLIGENCE_INTERVAL,
         lambda: _intelligence_task(config, lambda: scheduler.stopped),
     )
+    scheduler.register("digest", DIGEST_INTERVAL, lambda: _digest_task(config))
     scheduler.register("sommeil", SOMMEIL_INTERVAL, lambda: cmd_sommeil(config))
     scheduler.register("heartbeat", HEARTBEAT_INTERVAL, lambda: log.info("heartbeat"))
     log.info("worker démarré (base : %s)", mask_url(config.database_url))
@@ -345,9 +386,22 @@ COMMANDS = {
     "analyse": cmd_analyse,
     "intelligence": cmd_intelligence,
     "cve": cmd_cve,
+    "digest": cmd_digest,  # prend en plus --user, --force, --apercu et --sortie
     "inventaire": cmd_inventaire,  # prend en plus l'action, le produit et les alias
     "run": cmd_run,
 }
+
+
+def _valider_digest(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.command != "digest":
+        if args.user is not None or args.force or args.apercu or args.sortie:
+            parser.error("--user, --force, --apercu et --sortie sont réservés à la commande digest")
+    elif (
+        ((args.force or args.apercu) and args.user is None)
+        or (args.force and args.apercu)
+        or (args.sortie and not args.apercu)
+    ):
+        parser.error("digest : --force et --apercu exigent --user ; --sortie exige --apercu")
 
 
 def _valider_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -357,6 +411,7 @@ def _valider_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         parser.error("--limite est un entier positif réservé aux commandes analyse et intelligence")
     if (args.reinitialiser or args.oui) and args.command != "analyse":
         parser.error("--reinitialiser et --oui sont réservés à la commande analyse")
+    _valider_digest(parser, args)
     if args.command != "inventaire" and (args.action or args.produit or args.alias is not None):
         parser.error("action, produit et --alias sont réservés à la commande inventaire")
     if args.command == "inventaire" and (
@@ -394,6 +449,16 @@ def _creer_parser() -> argparse.ArgumentParser:
         "--reinitialiser", action="store_true", help="analyse : vide les sujets (dev seulement)"
     )
     parser.add_argument("--oui", action="store_true", help="confirme --reinitialiser")
+    parser.add_argument("--user", type=int, help="digest : un seul utilisateur (identifiant)")
+    parser.add_argument(
+        "--force", action="store_true", help="digest : envoie maintenant, sans attendre l'heure"
+    )
+    parser.add_argument(
+        "--apercu",
+        action="store_true",
+        help="digest : écrit le HTML dans un fichier, n'envoie rien",
+    )
+    parser.add_argument("--sortie", type=Path, help="digest --apercu : fichier de sortie")
     return parser
 
 
@@ -404,6 +469,8 @@ def _executer(args: argparse.Namespace, config: Config) -> int:
         return cmd_analyse(config, args.limite)
     if args.command == "intelligence":
         return cmd_intelligence(config, args.limite)
+    if args.command == "digest":
+        return cmd_digest(config, args.user, args.force, args.apercu, args.sortie)
     if args.command == "inventaire":
         alias = None if args.alias is None else args.alias.split(",")
         return cmd_inventaire(config, args.action, args.produit, alias)

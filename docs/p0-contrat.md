@@ -32,7 +32,7 @@ app/                      lot app (SvelteKit, Dockerfile, tests)
 | `DATABASE_URL` | worker (propriétaire), app (`kalivigie_app`) | obligatoire |
 | `MINIFLUX_URL`, `MINIFLUX_API_KEY` | worker | optionnel (P1) |
 | `OPENROUTER_API_KEY` | worker | optionnel (P3) |
-| `NTFY_URL`, `NTFY_TOPIC` | worker | optionnel (P5) |
+| `NTFY_URL`, `NTFY_TOKEN` (topic par utilisateur, voir docs/p5-contrat.md) | worker | optionnel (P5) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | worker | optionnel (P5) |
 | `LOG_LEVEL` | worker | défaut `INFO` |
 | `ORIGIN` | app | obligatoire en conteneur |
