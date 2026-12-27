@@ -334,5 +334,8 @@ def test_verrou_empeche_un_second_enrichissement(db: psycopg.Connection) -> None
         assert enrichir(db, cfg(), client=serveur.client()).interroges == 0
         assert serveur.vues == []
     finally:
+        # Libération explicite (synchrone) : close() seul laisse le serveur terminer la session
+        # en différé, et le verrou peut encore être tenu à l'appel suivant (test instable en CI).
+        autre.execute("select pg_advisory_unlock(%s)", (LOCK_NVD,))
         autre.close()
     assert enrichir(db, cfg(), client=serveur.client()).interroges == 1
