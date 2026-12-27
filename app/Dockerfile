@@ -35,8 +35,12 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000
 
+# npm, npx et corepack de l'image de base ne servent pas au runtime (`node build`) : retirés,
+# ils n'apportent que leurs CVE (ex. cross-spawn embarqué par npm, bloquant pour Trivy).
 RUN groupadd --gid 10001 app \
- && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+ && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
