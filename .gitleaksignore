@@ -1,0 +1,4 @@
+# Faux positifs gitleaks (generic-api-key) : empreintes sha256 publiques du tokenizer du modèle
+# d'embeddings (Hugging Face), vérifiées au build. Aucun secret.
+ca2cacbd00163a7785ce0ed3ca0141b6115fd677:worker/Dockerfile:generic-api-key:14
+ca2cacbd00163a7785ce0ed3ca0141b6115fd677:worker/kalivigie_worker/embeddings.py:generic-api-key:29
