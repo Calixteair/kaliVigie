@@ -25,7 +25,7 @@ Map postgres = [name: 'postgres', image: 'pgvector/pgvector:0.8.0-pg16',
 standardPipeline(
   test: [
     // Worker : ruff et pytest (les tests appliquent le vrai db/migrations sur la base jetable)
-    [image: 'python:3.13.9-slim-bookworm',
+    [image: 'python:3.13.18-slim-bookworm',
      args: '-e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PIP_CACHE_DIR=/tmp/pip -e PIP_USER=1 -e PATH=/tmp/.local/bin:/usr/local/bin:/usr/bin:/bin' +
        ' -e DATABASE_URL=postgres://kalivigie@postgres:5432/kalivigie_test',
      command: "cd worker && pip install --require-hashes -r requirements-dev.txt && pip install --no-deps -e . && ruff check . && pytest",

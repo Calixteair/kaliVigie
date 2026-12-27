@@ -40,7 +40,7 @@ app/                      lot app (SvelteKit, Dockerfile, tests)
 
 ## Worker
 
-- Python **3.13**, image `python:3.13.9-slim-bookworm` (même tag dans le Dockerfile et le Jenkinsfile ; pas alpine : torch arrive en P2). Package `worker/kalivigie_worker`, `pyproject.toml`, deps P0 légères : `psycopg[binary]`, `httpx`, `pyyaml`. Dev : `pytest`, `ruff`.
+- Python **3.13**, image `python:3.13.18-slim-bookworm` (même tag dans le Dockerfile et le Jenkinsfile ; pas alpine : torch arrive en P2). Package `worker/kalivigie_worker`, `pyproject.toml`, deps P0 légères : `psycopg[binary]`, `httpx`, `pyyaml`. Dev : `pytest`, `ruff`.
 - CLI : `python -m kalivigie_worker migrate | check | run`.
   - `check` : connexion DB OK et aucune migration en attente → code 0, sinon 1. Sert de healthcheck Docker.
   - `run` : applique les migrations puis boucle (planificateur minimal, tâche « heartbeat » qui logue toutes les 60 s) ; arrêt propre sur SIGTERM.

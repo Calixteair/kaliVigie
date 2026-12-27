@@ -1,5 +1,5 @@
 # Contexte de build = racine du dépôt : docker build -f worker/Dockerfile .
-FROM python:3.13.9-slim-bookworm AS build
+FROM python:3.13.18-slim-bookworm AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
 COPY worker/requirements.txt /src/requirements.txt
@@ -34,7 +34,7 @@ COPY worker/pyproject.toml /src/pyproject.toml
 COPY worker/kalivigie_worker /src/kalivigie_worker
 RUN /opt/venv/bin/pip install --no-deps /src
 
-FROM python:3.13.9-slim-bookworm
+FROM python:3.13.18-slim-bookworm
 ARG EMBEDDING_MODEL=intfloat/multilingual-e5-small
 ARG EMBEDDING_REVISION=614241f622f53c4eeff9890bdc4f31cfecc418b3
 ENV PATH="/opt/venv/bin:$PATH" \
@@ -46,6 +46,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
     EMBEDDING_MODEL=$EMBEDDING_MODEL \
     EMBEDDING_REVISION=$EMBEDDING_REVISION \
     HF_HUB_OFFLINE=1
+# Correctifs de sécurité Debian publiés depuis l'image de base (Trivy bloque les CRITICAL corrigés)
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin worker
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app/models /app/models
