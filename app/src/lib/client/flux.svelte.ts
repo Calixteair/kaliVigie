@@ -6,6 +6,16 @@ import type { ActionTri, SujetDetail, SujetLigne } from '#lib/types';
 import { annulation, MESSAGES_TRI } from './annuler.svelte';
 import { annulerSujet, trierSujet } from './trier';
 
+/** Pause avant de charger le détail pendant une navigation (touche maintenue, clics en série). */
+export const ATTENTE_NAVIGATION_MS = 250;
+/** Un détail plus récent que ça est réaffiché sans redemander le serveur. */
+export const FRAICHEUR_CACHE_MS = 60_000;
+
+interface EntreeCache {
+	detail: SujetDetail;
+	le: number;
+}
+
 export interface DonneesFlux {
 	sujets: SujetLigne[];
 	detail: SujetDetail | null;
@@ -21,8 +31,10 @@ export class ControleurFlux {
 
 	#lire: () => DonneesFlux;
 	#large: () => boolean;
-	#cache = new SvelteMap<number, SujetDetail>();
+	#cache = new SvelteMap<number, EntreeCache>();
 	#demande = 0;
+	#attente: ReturnType<typeof setTimeout> | undefined;
+	#enCours: AbortController | undefined;
 
 	get sujets(): SujetLigne[] {
 		return this.#lire().sujets.filter((s) => !this.masques.includes(s.id));
@@ -39,7 +51,7 @@ export class ControleurFlux {
 		untrack(() => {
 			this.masques = [];
 			if (detail) {
-				this.#cache.set(detail.id, detail);
+				this.#cache.set(detail.id, { detail, le: Date.now() });
 				this.detail = detail;
 				this.sel = detail.id;
 				this.detailOuvert = true;
@@ -48,7 +60,7 @@ export class ControleurFlux {
 			this.detailOuvert = false;
 			if (this.sel === null || !this.sujets.some((s) => s.id === this.sel))
 				this.sel = this.sujets[0]?.id ?? null;
-			if (this.#large() && this.sel !== null) void this.#charger(this.sel);
+			if (this.#large() && this.sel !== null) this.#charger(this.sel);
 			else this.detail = null;
 		});
 	}
@@ -58,19 +70,41 @@ export class ControleurFlux {
 		return i >= 0 ? `${i + 1} sur ${this.sujets.length}` : '';
 	}
 
-	async #charger(id: number): Promise<void> {
+	/**
+	 * Affiche le détail de `id`. Le cache récent évite tout appel ; sinon l'appel part après
+	 * `ATTENTE_NAVIGATION_MS` si `differer` (navigation), et une demande remplacée est annulée.
+	 * Sans ces deux garde-fous, parcourir le flux au clavier envoyait une requête par sujet survolé,
+	 * assez pour que CrowdSec bannisse l'IP comme un robot (http-crawl-non_statics).
+	 */
+	#charger(id: number, differer = false): void {
 		const demande = ++this.#demande;
+		clearTimeout(this.#attente);
+		this.#enCours?.abort();
 		this.erreurDetail = false;
 		const connu = this.#cache.get(id);
-		if (connu) this.detail = connu;
+		if (connu) this.detail = connu.detail;
+		if (connu && Date.now() - connu.le < FRAICHEUR_CACHE_MS) return;
+		const lancer = () => void this.#telecharger(id, demande);
+		if (differer) this.#attente = setTimeout(lancer, ATTENTE_NAVIGATION_MS);
+		else lancer();
+	}
+
+	async #telecharger(id: number, demande: number): Promise<void> {
+		const controle = new AbortController();
+		this.#enCours = controle;
 		try {
-			const rep = await fetch(`/api/sujets/${id}`, { headers: { accept: 'application/json' } });
+			const rep = await fetch(`/api/sujets/${id}`, {
+				headers: { accept: 'application/json' },
+				signal: controle.signal
+			});
 			if (!rep.ok) throw new Error('detail');
 			const d = (await rep.json()) as SujetDetail;
-			this.#cache.set(id, d);
+			this.#cache.set(id, { detail: d, le: Date.now() });
 			if (demande === this.#demande) this.detail = d;
 		} catch {
-			if (demande === this.#demande) this.erreurDetail = true;
+			if (demande === this.#demande && !controle.signal.aborted) this.erreurDetail = true;
+		} finally {
+			if (this.#enCours === controle) this.#enCours = undefined;
 		}
 	}
 
@@ -83,8 +117,11 @@ export class ControleurFlux {
 		replaceState(url, {});
 	}
 
-	/** Sélectionne un sujet ; le détail suit sur grand écran, ou s'ouvre si `ouvrir`. */
-	choisir(id: number | null, ouvrir = false): void {
+	/**
+	 * Sélectionne un sujet ; le détail suit sur grand écran, ou s'ouvre si `ouvrir`.
+	 * `navigation` : sélection de passage (clavier), le chargement attend une pause.
+	 */
+	choisir(id: number | null, ouvrir = false, navigation = false): void {
 		this.sel = id;
 		if (id === null) {
 			this.detailOuvert = false;
@@ -94,7 +131,7 @@ export class ControleurFlux {
 		}
 		if (ouvrir) this.detailOuvert = true;
 		if (ouvrir || this.#large()) {
-			void this.#charger(id);
+			this.#charger(id, navigation);
 			this.#url(id);
 		}
 	}
@@ -104,7 +141,7 @@ export class ControleurFlux {
 		if (!liste.length) return;
 		const i = liste.findIndex((s) => s.id === this.sel);
 		const cible = liste[Math.min(liste.length - 1, Math.max(0, (i < 0 ? -1 : i) + delta))];
-		this.choisir(cible.id, this.detailOuvert);
+		this.choisir(cible.id, this.detailOuvert, true);
 	}
 
 	fermer(): void {
