@@ -133,7 +133,12 @@ def test_exposants_et_fractions_non_alteres() -> None:
     assert not verifier("atteint 10⁶ paquets par seconde, soit 11⁄2 fois la capacité", texte).ok
 
 
-def test_grand_texte_en_moins_de_200_ms() -> None:
+# Garde-fou contre un emballement (quadratique : plusieurs secondes), pas une mesure fine : ~30 ms
+# en local, mais l'agent CI partagé (tests de l'app en parallèle) a déjà dépassé 200 ms.
+SEUIL_S = 1.0
+
+
+def test_grand_texte_sans_emballement() -> None:
     mots = random.Random(1).choices(  # noqa: S311
         ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"], k=40_000
     )
@@ -143,15 +148,15 @@ def test_grand_texte_en_moins_de_200_ms() -> None:
     verifier(citation, texte)
     assert verifier(" ".join(mots[100:112]), texte).ok
     verifier("phrase totalement absente du texte des articles", texte)
-    assert (time.perf_counter() - debut) / 3 < 0.2
+    assert (time.perf_counter() - debut) / 3 < SEUIL_S
 
 
-def test_texte_repetitif_en_moins_de_200_ms() -> None:
+def test_texte_repetitif_sans_emballement() -> None:
     texte = "alpha " * 30_000
     debut = time.perf_counter()
     assert verifier("alpha " * 12, texte).ok
     assert not verifier("alpha " * 12 + "bravo", texte).ok
-    assert (time.perf_counter() - debut) < 0.2
+    assert (time.perf_counter() - debut) < SEUIL_S
 
 
 def _resume(*phrases: tuple[int, str]) -> SimpleNamespace:
