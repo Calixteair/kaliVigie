@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SujetDetail, SujetLigne } from '#lib/types';
 
 vi.mock('$app/navigation', () => ({ replaceState: vi.fn() }));
-vi.mock('./trier', () => ({ trierSujet: vi.fn(), annulerSujet: vi.fn() }));
+vi.mock('./trier', () => ({
+	trierSujet: vi.fn(() => Promise.resolve({ ok: true })),
+	annulerSujet: vi.fn()
+}));
 
 import { ATTENTE_NAVIGATION_MS, ControleurFlux, FRAICHEUR_CACHE_MS } from './flux.svelte';
 
@@ -76,5 +79,17 @@ describe('ControleurFlux, chargement du détail', () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(ctrl.erreurDetail).toBe(false);
 		expect(ctrl.detail?.id).toBe(8);
+	});
+
+	it('une série de « lu » rapides ne demande que le sujet final', async () => {
+		const ctrl = controleur();
+		for (let id = 1; id <= 15; id++) {
+			await ctrl.decider(id, 'lu', false);
+			ctrl.synchroniser(); // le tri recharge les données de la page
+			await vi.advanceTimersByTimeAsync(100);
+		}
+		expect(fetchMock).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(ATTENTE_NAVIGATION_MS);
+		expect(appels()).toEqual(['/api/sujets/16']);
 	});
 });

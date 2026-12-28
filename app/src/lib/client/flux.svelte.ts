@@ -60,7 +60,9 @@ export class ControleurFlux {
 			this.detailOuvert = false;
 			if (this.sel === null || !this.sujets.some((s) => s.id === this.sel))
 				this.sel = this.sujets[0]?.id ?? null;
-			if (this.#large() && this.sel !== null) this.#charger(this.sel);
+			// Différé : un tri recharge les données de la page, une série de tris rapides ne doit pas
+			// déclencher un appel par sujet.
+			if (this.#large() && this.sel !== null) this.#charger(this.sel, true);
 			else this.detail = null;
 		});
 	}
@@ -157,7 +159,8 @@ export class ControleurFlux {
 		const cle = dansPlusTard && action === 'plus_tard' ? 'retour' : action;
 		this.masques = [...this.masques, id];
 		const etaitSelection = id === this.sel || this.detail?.id === id;
-		if (etaitSelection) this.choisir(suivant?.id ?? null, this.detailOuvert && suivant !== null);
+		if (etaitSelection)
+			this.choisir(suivant?.id ?? null, this.detailOuvert && suivant !== null, true);
 		const resultat = await trierSujet(id, action);
 		if (resultat.ok) {
 			annulation.afficher(MESSAGES_TRI[cle], id);
