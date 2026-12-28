@@ -61,7 +61,14 @@ describe('état du flux OIDC', () => {
 		expect(takeFlow(cookies, '../x', SECRET, false)).toBeNull();
 		jar.set(`kv_oidc_${S2}`, jar.get(`kv_oidc_${S1}`)!);
 		expect(takeFlow(cookies, S2, SECRET, false)).toBeNull();
-		jar.set(`kv_oidc_${S1}`, jar.get(`kv_oidc_${S1}`)!.replace(/.$/, 'A'));
+		// Avant-dernier caractère de la signature, toujours changé : le dernier caractère base64url de
+		// 32 octets ne porte que 4 bits utiles (« A » et « B » s'y décodent pareil), d'où un test instable.
+		const signe = jar.get(`kv_oidc_${S1}`)!;
+		const i = signe.length - 2;
+		jar.set(
+			`kv_oidc_${S1}`,
+			signe.slice(0, i) + (signe[i] === 'A' ? 'B' : 'A') + signe.slice(i + 1)
+		);
 		expect(takeFlow(cookies, S1, SECRET, false)).toBeNull();
 	});
 
