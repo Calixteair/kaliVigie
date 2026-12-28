@@ -8,6 +8,7 @@
 	import Fiabilite from '#lib/composants/Fiabilite.svelte';
 	import Inventaire from '#lib/composants/Inventaire.svelte';
 	import Lateral from '#lib/composants/Lateral.svelte';
+	import NotificationsReglage from '#lib/composants/NotificationsReglage.svelte';
 
 	let { data, form } = $props();
 	const utilisateur = $derived(utilisateurDe(data));
@@ -28,9 +29,13 @@
 				<ul>
 					{#each data.domaines as d (d.id)}<DomaineReglage domaine={d} />{/each}
 				</ul>
+				{#if data.notifications}<NotificationsReglage
+						preferences={data.notifications}
+						erreurServeur={form?.action === 'notifications' ? messageErreur(form) : null}
+					/>{/if}
 				<Inventaire
 					inventaire={data.inventaire}
-					erreur={messageErreur(form)}
+					erreur={form?.action === 'notifications' ? null : messageErreur(form)}
 					admin={utilisateur.admin}
 				/>
 				<section class="compte-reglage" aria-labelledby="h-compte">

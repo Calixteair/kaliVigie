@@ -2,7 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { creerBase, DATABASE_URL, grainer, graineBase, type BaseJetable } from './bd.testutil';
 import { ErreurValidation } from './commun';
 import { compter, domainesAvecCompte, flux } from './flux';
-import { ajouterProduit, inventaire, majDomaine, retirerProduit } from './reglages';
+import {
+	ajouterProduit,
+	inventaire,
+	majDomaine,
+	majNotifications,
+	preferencesNotifications,
+	retirerProduit
+} from './reglages';
 import { annuler, trier } from './tri';
 import { enregistrerVue, listerVues, renommerVue, supprimerVue } from './vues';
 import { marquerVisite } from './visite';
@@ -146,6 +153,52 @@ describe.skipIf(!DATABASE_URL)('actions (Postgres)', () => {
 			expect(ia).toMatchObject({ actif: true, niveau: 'tout' });
 			expect(await base.sql`select 1 from user_packs where user_id = ${user}`).toHaveLength(1);
 			expect(await majDomaine(base.sql, user, 'inconnu', true, 'tout')).toBe(false);
+		});
+
+		it('notifications : actives par défaut, un champ à la fois, seulement cet utilisateur', async () => {
+			expect(await preferencesNotifications(base.sql, user)).toEqual({
+				email: null,
+				ntfy: false,
+				digestMail: true,
+				alertesUrgentes: true
+			});
+			expect(await majNotifications(base.sql, user, 'digest_mail', false)).toBe(true);
+			expect(await preferencesNotifications(base.sql, user)).toMatchObject({
+				digestMail: false,
+				alertesUrgentes: true
+			});
+			expect(await majNotifications(base.sql, user, 'alertes_urgentes', false)).toBe(true);
+			expect(await preferencesNotifications(base.sql, user)).toMatchObject({
+				digestMail: false,
+				alertesUrgentes: false
+			});
+			await majNotifications(base.sql, user, 'digest_mail', true);
+			expect(await preferencesNotifications(base.sql, user)).toMatchObject({
+				digestMail: true,
+				alertesUrgentes: false
+			});
+			expect(await preferencesNotifications(base.sql, autre)).toMatchObject({
+				digestMail: true,
+				alertesUrgentes: true
+			});
+		});
+
+		it('notifications : ntfy est un booléen, le topic ne sort pas', async () => {
+			await base.sql`update users set ntfy_topic = 'secret-topic' where id = ${autre}`;
+			const prefs = await preferencesNotifications(base.sql, autre);
+			expect(prefs?.ntfy).toBe(true);
+			expect(JSON.stringify(prefs)).not.toContain('secret-topic');
+			await base.sql`update users set ntfy_topic = null where id = ${autre}`;
+			expect((await preferencesNotifications(base.sql, autre))?.ntfy).toBe(false);
+		});
+
+		it('notifications : utilisateur inconnu, rien écrit ; email vide = aucune adresse', async () => {
+			expect(await majNotifications(base.sql, 987654, 'digest_mail', false)).toBe(false);
+			expect(await preferencesNotifications(base.sql, 987654)).toBeNull();
+			await base.sql`update users set email = '  ' where id = ${autre}`;
+			expect((await preferencesNotifications(base.sql, autre))?.email).toBeNull();
+			await base.sql`update users set email = 'deux@exemple.fr' where id = ${autre}`;
+			expect((await preferencesNotifications(base.sql, autre))?.email).toBe('deux@exemple.fr');
 		});
 
 		it('inventaire global : ajout, alias remplacés, retrait', async () => {

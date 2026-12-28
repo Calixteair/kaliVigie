@@ -111,3 +111,20 @@ export function origineEnClair(origine: string | null): string | null {
 }
 
 export const cleFiabilite = (f: Fiabilite | null): CleFiabilite => f ?? 'non_evaluee';
+
+export const NOTIFICATIONS = {
+	titre: 'Notifications',
+	adresse: 'Les mails sont envoyés à',
+	sansEmail: "Aucune adresse mail n'est associée à ton compte : le digest ne peut pas être envoyé.",
+	sansCanal:
+		"Aucune adresse mail ni canal ntfy n'est associé à ton compte : rien ne peut être envoyé.",
+	digest: {
+		nom: 'Digest du matin par mail',
+		aide: 'Un mail chaque matin avec les nouveaux sujets de tes domaines.'
+	},
+	alertes: {
+		nom: 'Alertes urgentes',
+		aide: 'Envoi groupé quand un sujet urgent te concerne, au plus une fois par heure, par ntfy si configuré, sinon par mail.'
+	},
+	echec: "Le réglage n'a pas pu être enregistré."
+};

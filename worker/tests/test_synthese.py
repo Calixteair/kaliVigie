@@ -50,11 +50,13 @@ def sujet(
     nouveau: datetime | None = None,
     texte: str = TEXTE,
     evenement: bool = True,
+    nb_articles: int = 2,
 ) -> int:
     sid = db.execute(
         "insert into sujets (titre, domaines, importance, resume_le, dernier_nouveau_le, "
-        "resume) values ('Provisoire', %s, %s, %s, %s, '[{\"phrase\": \"ancien\"}]') returning id",
-        (list(domaines), importance, resume_le, nouveau),
+        "nb_articles, resume) values ('Provisoire', %s, %s, %s, %s, %s, "
+        '\'[{"phrase": "ancien"}]\') returning id',
+        (list(domaines), importance, resume_le, nouveau, nb_articles),
     ).fetchone()[0]  # type: ignore[index]
     aid = db.execute(
         "insert into articles (source_id, url, titre, contenu, empreinte) "
@@ -103,6 +105,66 @@ def utilisateur(
 
 def ids(db: psycopg.Connection, config: Config = CONFIG) -> list[int]:
     return [i for i, _ in sujets_eligibles(db, config, PACKS, 50)]
+
+
+def test_sujet_d_un_seul_article_non_eligible(base: psycopg.Connection) -> None:
+    seul, deux = sujet(base, 0.9, nb_articles=1), sujet(base, 0.8, nb_articles=2)
+    assert ids(base) == [deux]
+    assert seul not in ids(base)
+
+
+def test_deuxieme_article_redite_rend_le_sujet_eligible(base: psycopg.Connection) -> None:
+    """Un sujet jamais résumé qui atteint le seuil l'est, même si l'article ajouté est une redite.
+
+    L'événement `nouveau` du premier article suffit : aucune tentative ne l'a encore dépassé.
+    """
+    sid = sujet(base, 0.9, nb_articles=1)
+    assert ids(base) == []
+    base.execute(
+        "update sujets set nb_articles = 2 where id = %s", (sid,)
+    )  # redite : pas d'événement
+    assert ids(base) == [sid]
+
+
+def test_sujet_d_un_seul_article_urgent_eligible(base: psycopg.Connection) -> None:
+    par_criticite = sujet(base, 0.9, nb_articles=1)
+    base.execute("update sujets set urgent_criticite = true where id = %s", (par_criticite,))
+    par_tri = sujet(base, 0.8, nb_articles=1)
+    base.execute("update sujet_articles set urgent = true where sujet_id = %s", (par_tri,))
+    # Criticité calculée : l'urgence du tri LLM est ignorée (comme la diffusion)
+    ignore = sujet(base, 0.7, nb_articles=1)
+    base.execute("update sujets set criticite = 'faible' where id = %s", (ignore,))
+    base.execute("update sujet_articles set urgent = true where sujet_id = %s", (ignore,))
+    assert ids(base) == [par_criticite, par_tri]
+
+
+def test_resume_min_articles_un_comme_avant(base: psycopg.Connection) -> None:
+    seul = sujet(base, 0.9, nb_articles=1)
+    assert ids(base, Config("x", Path("."), resume_min_articles=1)) == [seul]
+    assert ids(base, Config("x", Path("."), resume_min_articles=3)) == []
+
+
+def test_requete_filtre_sur_le_nombre_d_articles_et_l_urgence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sans base : la condition SQL et son paramètre sont bien transmis."""
+    vu: dict[str, Any] = {}
+
+    class Conn:
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
+            vu["sql"], vu["params"] = sql, params
+            return self
+
+        def fetchall(self) -> list[Any]:
+            return []
+
+    cfg = Config("x", Path("."), resume_min_articles=4)
+    monkeypatch.setattr(synthese, "_seuils_par_pack", lambda *_: {"cyber": 0.4})
+    sujets_eligibles(Conn(), cfg, PACKS, 5)  # type: ignore[arg-type]
+    assert "s.nb_articles >= %s or " in vu["sql"]
+    assert "s.urgent_criticite" in vu["sql"]
+    assert vu["params"][1] == 4
+    assert vu["sql"].count("%s") == len(vu["params"])
 
 
 def test_sans_utilisateur_niveau_par_defaut(base: psycopg.Connection) -> None:

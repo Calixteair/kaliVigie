@@ -150,7 +150,7 @@ def test_modeles_resume_et_tri() -> None:
 
 def test_modele_fidelite() -> None:
     cfg = load_config({"DATABASE_URL": "x"})
-    assert cfg.llm_modele_fidelite == DEFAULT_MODELE_FIDELITE == "anthropic/claude-sonnet-5.5"
+    assert cfg.llm_modele_fidelite == DEFAULT_MODELE_FIDELITE == "google/gemini-3.1-flash-lite"
     cfg = load_config({"DATABASE_URL": "x", "LLM_MODELE_FIDELITE": " a/f "})
     assert cfg.llm_modele_fidelite == "a/f"
     assert load_config({"DATABASE_URL": "x", "LLM_MODELE_FIDELITE": " "}).llm_modele_fidelite == (
@@ -246,11 +246,27 @@ def test_budget_analyse_et_dev_invalides(env: dict[str, str]) -> None:
         load_config({"DATABASE_URL": "x", **env})
 
 
+def test_resume_min_articles() -> None:
+    assert load_config({"DATABASE_URL": "x"}).resume_min_articles == 2
+    vide = load_config({"DATABASE_URL": "x", "RESUME_MIN_ARTICLES": " "})
+    assert vide.resume_min_articles == 2
+    un = load_config({"DATABASE_URL": "x", "RESUME_MIN_ARTICLES": "1"})
+    assert un.resume_min_articles == 1
+    trois = load_config({"DATABASE_URL": "x", "RESUME_MIN_ARTICLES": " 3 "})
+    assert trois.resume_min_articles == 3
+
+
+@pytest.mark.parametrize("valeur", ["0", "-1", "1.5", "abc", "²"])
+def test_resume_min_articles_invalide(valeur: str) -> None:
+    with pytest.raises(ConfigError, match="RESUME_MIN_ARTICLES"):
+        load_config({"DATABASE_URL": "x", "RESUME_MIN_ARTICLES": valeur})
+
+
 def test_defauts_de_l_intelligence() -> None:
     cfg = load_config({"DATABASE_URL": "x"})
     assert (cfg.seuil_important, cfg.seuil_majeur) == (0.4, 0.7)
     assert cfg.niveau_par_defaut == "important"
-    assert cfg.llm_modele_relecture == "openai/gpt-5.4-mini"
+    assert cfg.llm_modele_relecture == "google/gemini-3.1-flash-lite"
     assert cfg.intelligence_budget_s == 600.0
 
 

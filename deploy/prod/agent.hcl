@@ -68,6 +68,7 @@ LLM_MODELE_RESUME={{ or .Data.data.LLM_MODELE_RESUME "" }}
 LLM_MODELE_FIDELITE={{ or .Data.data.LLM_MODELE_FIDELITE "" }}
 LLM_MODELE_TRI={{ or .Data.data.LLM_MODELE_TRI "" }}
 LLM_MODELE_RELECTURE={{ or .Data.data.LLM_MODELE_RELECTURE "" }}
+RESUME_MIN_ARTICLES={{ or .Data.data.RESUME_MIN_ARTICLES "" }}
 SMTP_HOST={{ or .Data.data.SMTP_HOST "" }}
 SMTP_PORT={{ or .Data.data.SMTP_PORT "" }}
 SMTP_USER={{ or .Data.data.SMTP_USER "" }}

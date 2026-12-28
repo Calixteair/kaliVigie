@@ -1,6 +1,6 @@
 from datetime import date
 
-from kalivigie_worker.diffusion.gabarits import construire, construire_alerte
+from kalivigie_worker.diffusion.gabarits import construire, construire_alertes
 from kalivigie_worker.diffusion.selection import Selection, SujetRetenu
 from kalivigie_worker.diffusion.textes import une_ligne
 
@@ -98,12 +98,39 @@ def test_les_suivants_d_un_domaine_trop_long_sont_comptes() -> None:
 
 
 def test_alerte_echappee_et_sujet_d_une_ligne() -> None:
-    a = construire_alerte(
-        ORIGINE, date(2026, 12, 12), sujet(7, titre="Faille\r\nBcc: x\n" + HOSTILE)
+    a = construire_alertes(
+        ORIGINE, date(2026, 12, 12), [sujet(7, titre="Faille\r\nBcc: x\n" + HOSTILE)]
     )
     assert "<script" not in a.html
     assert "\n" not in a.sujet and "\r" not in a.sujet
+    assert "\n" not in a.ntfy_titre and "\r" not in a.ntfy_titre
     assert "https://vigie.test/?s=7" in a.texte
+
+
+def test_alerte_au_singulier_garde_le_rendu_detaille() -> None:
+    a = construire_alertes(ORIGINE, date(2026, 12, 12), [sujet(7, titre="Faille Fortinet")])
+    assert a.sujet == a.ntfy_titre == "kaliVigie : sujet urgent, Faille Fortinet" and a.nb == 1
+    assert "Faille Fortinet" in a.ntfy_message
+    assert "Une phrase." in a.texte and "https://vigie.test/?s=7" in a.texte
+
+
+def test_alertes_groupees_au_pluriel() -> None:
+    sujets = [sujet(i, titre=f"Faille {i}") for i in (1, 2, 3)]
+    a = construire_alertes(ORIGINE, date(2026, 12, 12), sujets)
+    assert a.sujet == a.ntfy_titre == "kaliVigie : 3 alertes urgentes" and a.nb == 3
+    for i in (1, 2, 3):
+        assert f"Faille {i}" in a.texte and f"https://vigie.test/?s={i}" in a.texte
+        assert f"Faille {i}" in a.html and f"Faille {i}" in a.ntfy_message
+        assert f'href="https://vigie.test/?s={i}"' in a.html
+    assert "Cybersécurité" in a.texte and "/reglages" in a.html
+
+
+def test_alertes_groupees_echappees_et_sujet_d_une_ligne() -> None:
+    sujets = [sujet(1, titre="A\r\nBcc: x\n" + HOSTILE), sujet(2, domaine_nom=HOSTILE)]
+    a = construire_alertes(ORIGINE, date(2026, 12, 12), sujets)
+    assert "<script" not in a.html
+    assert "\n" not in a.sujet and "\r" not in a.sujet
+    assert "\r" not in a.ntfy_message
 
 
 def test_une_ligne_retire_controles_et_borne() -> None:

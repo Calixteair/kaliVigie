@@ -2445,3 +2445,25 @@ html:not(.js) .panneau-zone[hidden]:has(#panneau:target) {
 	flex: none;
 	min-height: 2.25rem;
 }
+
+/* ---------- Réglages : notifications ---------- */
+.notifications-reglage {
+	margin-top: var(--s7);
+}
+.notifications-reglage h2 {
+	font-size: var(--t-titre);
+	font-weight: 650;
+}
+.notifications-reglage .intro {
+	color: var(--ink-2);
+	margin-top: var(--s2);
+	max-width: 54ch;
+}
+.notif-adresse {
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+.interrupteur:disabled {
+	opacity: 0.5;
+	cursor: default;
+}

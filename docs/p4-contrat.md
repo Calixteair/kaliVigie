@@ -36,10 +36,11 @@ Complète les contrats P0 à P3. P4 enchaîne, dans le worker, ce que P2 et P3 s
      - plafond à 1.
    - **Niveaux** : `important` si l'importance est au moins `SEUIL_IMPORTANT` (0,4), `majeur` si elle est au moins `SEUIL_MAJEUR` (0,7). Ces défauts accompagnent le barème d'importance du lot évolution ; ils sont repris dans la config, les deux `compose.yaml` et `.env.example`.
    - Le passage met à jour `evalue_le`.
-3. **Synthèse** (`synthese.py`) : on résume un sujet `actif` si **les deux** conditions sont réunies.
+3. **Synthèse** (`synthese.py`) : on résume un sujet `actif` si **toutes** ces conditions sont réunies.
    - Il atteint le niveau demandé pour au moins un de ses domaines :
      - niveaux par utilisateur dans `user_packs` ; un pack sans ligne pour un utilisateur prend `NIVEAU_PAR_DEFAUT` (`important`) ; un pack désactivé ne compte pas ; sans utilisateur, `NIVEAU_PAR_DEFAUT` pour tous les packs ; si aucun seuil n'est défini, on le journalise ;
      - `tout` : n'importe quel sujet ; `important` : importance d'au moins `SEUIL_IMPORTANT` ; `majeur` : importance d'au moins `SEUIL_MAJEUR`.
+   - Il compte au moins `RESUME_MIN_ARTICLES` articles (défaut 2), sauf s'il est urgent : un sujet urgent est toujours résumé (même définition que la diffusion).
    - Il a du nouveau : il existe un événement `nouveau` avec `cree_le > coalesce(resume_tente_le, '-infinity')`. On ne compare **pas** `dernier_nouveau_le`, qui est une date d'article (parfois future ou antérieure au résumé). Un sujet dont la dernière tentative a échoué (`resume_echecs` entre 1 et 2) est aussi éligible.
 
    Ensuite :
@@ -51,7 +52,7 @@ Complète les contrats P0 à P3. P4 enchaîne, dans le worker, ce que P2 et P3 s
    - **Échec** (`JsonInvalide`, `LlmError` hors indisponibilité globale, `ValueError`, exception inattendue journalisée par `log.exception`) : `resume_echecs` +1, `resume_tente_le` posée, sujet exclu du reste du passage. Il est retenté aux passages suivants jusqu'à 3 échecs ; au-delà, il attend un **nouvel** événement `nouveau`. Le compteur repasse à 0 au prochain résumé réussi. `BudgetDepasse` et un client LLM fermé arrêtent le lot sans compter d'échec.
    - **Contradiction** : `resume.py` demande au modèle un champ booléen `contradiction`, validé en booléen strict et ajouté à `Resume` (rejoué aussi dans la relance).
 4. **Relecture anti-biais** (`relecture.py`) : sujets des domaines dont le pack a `exige_origine` à 100 %, autres domaines à 5 %. Le tirage est déterministe : hachage de `sujet_id` et de `resume_le`. Seuls les résumés écrits (`resume_le`) sont relus.
-   - Modèle **d'une autre famille** que le résumeur (`LLM_MODELE_RELECTURE`, défaut `openai/gpt-5.4-mini`) ; `ConfigError` si le préfixe avant `/` est le même que `LLM_MODELE_RESUME`.
+   - Modèle **d'une autre famille** que le résumeur (`LLM_MODELE_RELECTURE`, défaut `google/gemini-3.1-flash-lite`) ; `ConfigError` si le préfixe avant `/` est le même que `LLM_MODELE_RESUME`.
    - Le relecteur voit les mêmes articles que le résumeur (`charger_sujet` + `choisir_articles`) plus les articles cités par le résumé, avec source et origine.
    - Question posée : « le résumé est-il équilibré au regard des sources ? Un point de vue, une partie ou une nuance présents dans les sources ont-ils disparu ? Une partie est-elle présentée comme un fait alors qu'elle est seulement affirmée ? »
    - Sortie JSON : `{"probleme": bool, "type": "omission_point_de_vue" | "affirmation_presentee_comme_fait" | "partie_absente" | "autre" | null, "detail": "<une phrase courte>"}`. `type` est obligatoire si `probleme` est vrai.
@@ -94,7 +95,7 @@ Chaque étape s'exécute par lot, avec des transactions courtes. L'appel LLM se 
 - Dates de référence : `dates.py` (`DATE_REF_SQL`), utilisée par `sujets.py` et `resume.py`.
 - `sujets.verrou(conn, cle)` et `sujets.cumuler` sont communs à l'analyse et à l'intelligence.
 - `resume.py` : `contradiction` est obligatoire dans la réponse du modèle (booléen strict) ; un champ absent déclenche la relance JSON.
-- `LLM_MODELE_RELECTURE` par défaut : `openai/gpt-5.4-mini` (0,75 / 4,5 USD par million de jetons d'entrée / sortie, OpenRouter, 2026-12-11).
+- `LLM_MODELE_RELECTURE` par défaut : `google/gemini-3.1-flash-lite` (0,25 / 1,50 USD par million de jetons d'entrée / sortie, OpenRouter ; auparavant `openai/gpt-5.4-mini`, voir docs/p3-banc.md).
 - Le garde-fou budgétaire est relu à chaque sujet non majeur (la dépense croît pendant le lot).
 
 ## Criticité opérationnelle
@@ -115,7 +116,7 @@ Remplace « tout ajout KEV est urgent » (59 urgents sur 107 sujets) par une rè
 - Nom ou alias de moins de 3 caractères refusé par `inventaire ajouter` (message : ajouter un alias explicite, par exemple « golang »), comme un produit vide ou de plus de 100 caractères (code de sortie 2).
 - **Noms courants** (`criticite.MOTS_COURANTS` : Edge, Teams, Exchange, Office, Go, Notes, Chrome…) : un nom d'un seul mot de cette liste ne compte que dans le titre brut, avec la casse de l'inventaire, et si le même titre contient aussi le reste d'un nom composé du produit (l'éditeur : « Microsoft » pour l'alias « Microsoft Exchange »). Les termes d'entités ne servent pas (ils viennent d'un repérage sans casse). Un alias long, non courant, suffit seul. « Attackers go after… », « edge devices », « Red teams », « Crypto exchange hacked » ne concernent donc personne.
 
-**Urgence** (`criticite.urgent`), calculée **pour chaque CVE** puis réunie par « ou » : une CVE `critique` ; ou `elevee` et sujet concerné ; ou CVSS ≥ 4, exploitée et sujet concerné. Les autres ajouts KEV restent importants par le bonus « source primaire » et la corroboration. Hors CVE, l'urgence du LLM (corroborée) est conservée telle quelle.
+**Urgence** (`criticite.urgent`), calculée **pour chaque CVE** puis réunie par « ou », **toujours à condition que le sujet soit concerné** : une CVE `critique` ou `elevee` ; ou CVSS ≥ 4 et exploitée. Depuis le 2026-12-28, une CVE critique qui ne touche pas l'inventaire n'est plus urgente : en production, ces ajouts KEV (souvent d'anciennes CVE) faisaient 27 alertes sur 34 en une journée. Elle reste visible dans le digest et l'app. Les autres ajouts KEV restent importants par le bonus « source primaire » et la corroboration. Hors CVE, l'urgence du LLM (corroborée) est conservée telle quelle.
 
 **Où l'urgence est portée** : `sujets.urgent_criticite`, recalculée (donc idempotente) à chaque évaluation. Une ligne `sujet_articles.urgent` ne convient pas : une CVE élevée sur un produit de l'inventaire, vue seulement par des flux RSS, n'a aucun article KEV à marquer, et l'urgence change quand le CVSS ou l'inventaire changent, ce qu'un drapeau d'article figé par le tri ne suit pas. **Une seule source d'urgence pour les sujets à criticité** : si `sujets.criticite` n'est pas NULL, l'importance ignore `sujet_articles.urgent` (LLM) et ne prend que `urgent_criticite` ; sans criticité (pas de CVE, ou CVE sans CVSS ni KEV), l'urgence du LLM compte comme avant.
 

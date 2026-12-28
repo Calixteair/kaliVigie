@@ -244,3 +244,36 @@ Autre cause de JSON invalide, propre au **juge de fidélité** Sonnet : le raiso
 ### Dépense
 
 **0,35 $** pour ce banc (Sonnet 0,23 $, Gemini 0,05 $, GPT-5.4 mini 0,04 $, Mistral 0,01 $, sondes et diagnostic 0,02 $), plafond 0,40 $. Une première exécution en parallèle a été arrêtée par le plafond : le plafond est calculé sur la dépense globale du mois, pas par processus ; les modèles ont été relancés l'un après l'autre.
+
+## Rodage en production (2026-12-28)
+
+La dépense réelle dépassait le plafond : environ 1,5 $ par jour, pour 10 $ par mois. Mesure sur 18 h de production, par tâche :
+
+| Tâche | Modèle | Coût sur 18 h |
+|---|---|---|
+| `fidelite` (juge) | `anthropic/claude-sonnet-5.5` | 0,889 $ |
+| résumés | `anthropic/claude-haiku-5.5` | 0,133 $ |
+| relecture | `openai/gpt-5.4-mini` | 0,089 $ |
+| juge de regroupement | `mistralai/mistral-small-2603` | 0,046 $ |
+| tri | `anthropic/claude-haiku-5.5` | 0,011 $ |
+
+Le juge de fidélité pèse près de 70 % de la dépense. Par ailleurs, 69 % des appels de résumé portent sur des sujets d'un seul article.
+
+Mini-banc du juge sur 19 sujets réels, soit 62 paires phrase/citation :
+
+| Juge | Phrases infidèles | Accord avec Sonnet | Coût |
+|---|---|---|---|
+| `anthropic/claude-sonnet-5.5` | 21 | n. a. | 0,0713 $ |
+| `google/gemini-3.1-flash-lite` | 17 | 87 % (6 infidèles manquées, 2 fausses alertes) | 0,0071 $ |
+| `mistralai/mistral-small-2603` | 36 (20 fausses alertes) | n. d. | 0,0032 $ |
+
+Mistral Small est rejeté : trop sévère.
+
+### Décision
+
+- **Juge de fidélité et relecture sur `google/gemini-3.1-flash-lite`** (`DEFAULT_MODELE_FIDELITE` et `DEFAULT_MODELE_RELECTURE`). Le coût du juge est divisé par dix. Le résumeur reste Haiku (Anthropic) et les deux contrôles viennent d'une autre famille.
+- **Pas de résumé pour un sujet d'un seul article, sauf s'il est urgent** : réglage `RESUME_MIN_ARTICLES` (défaut 2, modifiable sans nouvelle version). L'urgence est celle de la diffusion : criticité calculée, ou, sans criticité, urgence signalée par le tri. Avec `RESUME_MIN_ARTICLES=1`, on retrouve le comportement précédent.
+
+### Limite
+
+L'accord de 87 % porte sur 62 paires seulement. Le juge laisse passer environ 3 infidèles sur 10 de celles que Sonnet trouvait (6 sur 21). Quelques phrases infidèles de plus peuvent donc rester dans les résumés. Le choix accepte ce risque pour tenir le plafond mensuel. Si la fidélité se dégrade, `LLM_MODELE_FIDELITE` permet de revenir à Sonnet sans nouvelle version.

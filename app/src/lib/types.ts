@@ -9,6 +9,14 @@ export type Tri = 'importance' | 'recent';
 export type ActionTri = 'lu' | 'plus_tard' | 'pas_interesse';
 export type RelectureStatut = 'non_tire' | 'ok' | 'probleme' | 'echec';
 
+/** Préférences de notification ; `email` vient de Keycloak, `ntfy` dit seulement si un topic existe (jamais le topic). */
+export interface PreferencesNotifications {
+	email: string | null;
+	ntfy: boolean;
+	digestMail: boolean;
+	alertesUrgentes: boolean;
+}
+
 export interface Domaine {
 	id: string;
 	nom: string;

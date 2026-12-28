@@ -15,15 +15,18 @@ DEFAULT_SEUIL = 0.72  # cosinus recentré sur le corpus, voir docs/p2-reglage.md
 DEFAULT_SEUIL_CANDIDAT = 0.5  # sous ce cosinus, un sujet n'est pas soumis au juge LLM
 DEFAULT_SEUIL_AUTO = 1.0  # au-dessus, rattachement sans juge ; 1.0 = raccourci désactivé
 DEFAULT_MODELE_JUGE = "mistralai/mistral-small-2603"
-# Juge de fidélité des résumés, figé par le banc des juges (docs/p3-banc.md). Même famille que le
-# résumeur (Anthropic) : biais possible, mais Mistral Small laissait passer 22 % des infidèles.
-DEFAULT_MODELE_FIDELITE = "anthropic/claude-sonnet-5.5"
+# Juge de fidélité des résumés. Sonnet 5.5 (banc des juges, docs/p3-banc.md) coûtait 0,9 $ en 18 h
+# de production : Gemini 3.1 flash-lite, d'une autre famille que le résumeur, l'a remplacé
+# (docs/p3-banc.md, « Rodage en production »).
+DEFAULT_MODELE_FIDELITE = "google/gemini-3.1-flash-lite"
 # Figés par le banc d'essai de P3 (docs/p3-banc.md).
 DEFAULT_MODELE_RESUME = "anthropic/claude-haiku-5.5"
 DEFAULT_MODELE_TRI = "anthropic/claude-haiku-5.5"
 # Relecture anti-biais : une autre famille que le résumeur (Anthropic), pas un modèle chinois.
-# « mini » d'OpenAI : 0,75 / 4,5 USD le million de jetons (OpenRouter, 2026-12-11).
-DEFAULT_MODELE_RELECTURE = "openai/gpt-5.4-mini"
+# Gemini 3.1 flash-lite : 0,25 / 1,50 USD le million de jetons (OpenRouter), 3 fois moins cher
+# que GPT-5.4 mini.
+DEFAULT_MODELE_RELECTURE = "google/gemini-3.1-flash-lite"
+DEFAULT_RESUME_MIN_ARTICLES = 2  # articles minimum pour résumer un sujet, sauf s'il est urgent
 DEFAULT_BUDGET_MENSUEL_USD = 10.0
 DEFAULT_SEUIL_IMPORTANT = 0.4  # importance minimale d'un sujet « important » (docs/p4-contrat.md)
 DEFAULT_SEUIL_MAJEUR = 0.7
@@ -83,6 +86,7 @@ class Config:
     llm_raisonnement_tri: bool | None = None
     llm_raisonnement_juge: bool | None = None
     llm_budget_mensuel_usd: float = DEFAULT_BUDGET_MENSUEL_USD
+    resume_min_articles: int = DEFAULT_RESUME_MIN_ARTICLES
     analyse_budget_s: float = DEFAULT_ANALYSE_BUDGET_S
     seuil_important: float = DEFAULT_SEUIL_IMPORTANT
     seuil_majeur: float = DEFAULT_SEUIL_MAJEUR
@@ -182,6 +186,16 @@ def _nombre(env: Mapping[str, str], key: str, defaut: float, *, strict: bool) ->
     return valeur
 
 
+def _entier_min(env: Mapping[str, str], key: str, defaut: int, minimum: int) -> int:
+    """Entier décimal >= `minimum` ; absent ou vide : `defaut`."""
+    raw = _opt(env, key)
+    if raw is None:
+        return defaut
+    if not raw.isascii() or not raw.isdigit() or int(raw) < minimum:
+        raise ConfigError(f"{key} doit être un entier supérieur ou égal à {minimum}")
+    return int(raw)
+
+
 def _booleen(env: Mapping[str, str], key: str, defaut: bool) -> bool:
     raw = _opt(env, key)
     if raw is None:
@@ -263,6 +277,9 @@ def _llm(env: Mapping[str, str]) -> dict[str, Any]:
         "llm_raisonnement_tri": _raisonnement(env, "LLM_RAISONNEMENT_TRI"),
         "llm_raisonnement_juge": _raisonnement(env, "LLM_RAISONNEMENT_JUGE"),
         "llm_budget_mensuel_usd": budget,
+        "resume_min_articles": _entier_min(
+            env, "RESUME_MIN_ARTICLES", DEFAULT_RESUME_MIN_ARTICLES, 1
+        ),
     }
 
 

@@ -118,12 +118,13 @@ def concerne(termes: Iterable[str], titres: Iterable[str], inventaire: Sequence[
 
 
 def urgent(niveau: str | None, cvss: float | None, exploitee: bool, concerne: bool) -> bool:
-    """Urgent si critique ; ou élevée et concerné ; ou CVSS >= 4, exploitée et concerné."""
-    if niveau == "critique":
-        return True
+    """Urgent seulement si l'inventaire est concerné, et si critique ou élevée, ou si CVSS >= 4 et
+    exploitée. Une CVE critique qui ne touche aucun produit reste visible, sans alerte immédiate."""
     if not concerne:
         return False
-    return niveau == "elevee" or (exploitee and cvss is not None and cvss >= SEUIL_MOYENNE)
+    return niveau in ("critique", "elevee") or (
+        exploitee and cvss is not None and cvss >= SEUIL_MOYENNE
+    )
 
 
 # Groupe des sources Have I Been Pwned (packs/fuites.yaml) : une fuite qu'il liste est vérifiée.

@@ -1,3 +1,4 @@
+import { fail } from '@sveltejs/kit';
 import { requireAdmin, requireUser } from '#lib/server/auth/guard';
 import { getSql } from '#lib/server/db';
 import { executer } from '#lib/server/donnees/actions';
@@ -6,7 +7,10 @@ import {
 	ajouterProduit,
 	inventaire,
 	majDomaine,
+	CHAMPS_NOTIFICATIONS,
+	majNotifications,
 	NIVEAUX,
+	preferencesNotifications,
 	retirerProduit
 } from '#lib/server/donnees/reglages';
 import { domainesAvecCompte } from '#lib/server/donnees/flux';
@@ -15,11 +19,12 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals);
 	const sql = getSql();
-	const [domaines, produits] = await Promise.all([
+	const [domaines, produits, notifications] = await Promise.all([
 		domainesAvecCompte(sql, user.id),
-		inventaire(sql)
+		inventaire(sql),
+		preferencesNotifications(sql, user.id)
 	]);
-	return { domaines, inventaire: produits };
+	return { domaines, inventaire: produits, notifications };
 };
 
 export const actions: Actions = {
@@ -33,6 +38,18 @@ export const actions: Actions = {
 				? { ok: true }
 				: null;
 		}),
+	notifications: async ({ locals, request, url }) => {
+		const resultat = await executer({ request, url }, async () => {
+			const user = requireUser(locals);
+			const f = await request.formData();
+			const champ = parmi(f.get('champ'), CHAMPS_NOTIFICATIONS, 'champ');
+			const valeur = parmi(f.get('valeur'), ['true', 'false'], 'valeur') === 'true';
+			return (await majNotifications(getSql(), user.id, champ, valeur)) ? { ok: true } : null;
+		});
+		// Sans JS, `form` ne dit pas quelle action a échoué : on l'ajoute pour afficher l'erreur dans la bonne section.
+		if ('ok' in resultat) return resultat;
+		return fail(resultat.status, { ...resultat.data, action: 'notifications' as const });
+	},
 	inventaireAjouter: ({ locals, request, url }) =>
 		executer({ request, url }, async () => {
 			requireAdmin(locals);

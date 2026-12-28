@@ -6,6 +6,7 @@ l'origine de l'app et un identifiant entier.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from html import escape
@@ -108,21 +109,28 @@ def _section(g: Gabarit, nom: str, sujets: list[SujetRetenu]) -> str:
     return f"<h2>{escape(une_ligne(nom, 60))}</h2>{items}{suite}"
 
 
-def _html(g: Gabarit, sel: Selection) -> str:
-    retenus = "".join(_item(g, s) for s in sel.retenus)
-    sections = "".join(_section(g, nom, sujets) for nom, sujets in sel.par_domaine())
-    comptes = escape(resume_comptes(len(sel.sujets), sel.nb_concernes))
-    reglages = escape(f"{g.origine}/reglages")
+def _document(corps: str) -> str:
+    """Page HTML complète : en-tête, styles et conteneur autour de `corps`."""
     return (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="color-scheme" content="light dark">'
         f'<title>kaliVigie</title><style>{_STYLE}</style></head><body><div class="c">'
+        f"{corps}</div></body></html>"
+    )
+
+
+def _html(g: Gabarit, sel: Selection) -> str:
+    retenus = "".join(_item(g, s) for s in sel.retenus)
+    sections = "".join(_section(g, nom, sujets) for nom, sujets in sel.par_domaine())
+    comptes = escape(resume_comptes(len(sel.sujets), sel.nb_concernes))
+    reglages = escape(f"{g.origine}/reglages")
+    return _document(
         f'<div class="h"><div class="m">kaliVigie · {escape(date_fr(g.jour))}</div>'
         f"<h1>{comptes}</h1></div>"
         f'<h2>À retenir</h2><div class="r">{retenus}</div>{sections}'
         '<p class="m" style="margin-top:32px;">Tu reçois ce digest chaque matin. '
-        f'<a href="{reglages}">Régler ou arrêter le digest</a></p></div></body></html>'
+        f'<a href="{reglages}">Régler ou arrêter le digest</a></p>'
     )
 
 
@@ -176,31 +184,78 @@ def construire(origine: str, jour: date, sel: Selection) -> Digest:
     )
 
 
-def construire_alerte(origine: str, jour: date, s: SujetRetenu) -> Digest:
-    """Alerte d'un sujet urgent : mail court (HTML et texte) et message ntfy."""
-    g = Gabarit(origine, jour)
-    titre = une_ligne(s.titre, TITRE_MAX)
+def _detail(s: SujetRetenu) -> str:
     forme, libelle = fiabilite(s)
-    detail = " · ".join(p for p in (f"{forme} {libelle}", etiquette(s)) if p)
-    html = (
-        '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
-        f'<meta name="color-scheme" content="light dark"><title>kaliVigie</title>'
-        f'<style>{_STYLE}</style></head><body><div class="c"><div class="h">'
-        '<div class="m">kaliVigie · sujet urgent</div>'
+    return " · ".join(p for p in (f"{forme} {libelle}", etiquette(s)) if p)
+
+
+def _alerte_seule(g: Gabarit, s: SujetRetenu) -> Digest:
+    titre = une_ligne(s.titre, TITRE_MAX)
+    detail = _detail(s)
+    objet = f"kaliVigie : sujet urgent, {une_ligne(s.titre, 80)}"
+    html = _document(
+        '<div class="h"><div class="m">kaliVigie · sujet urgent</div>'
         f'<h1><a class="t" href="{escape(g.lien(s.id))}" style="font-size:20px;">'
         f'{escape(titre)}</a></h1></div><div class="m">{escape(detail)}</div>'
         f'<p>{escape(s.extrait)}</p><p class="m"><a href="{escape(g.origine)}/reglages">'
-        "Régler les alertes</a></p></div></body></html>"
+        "Régler les alertes</a></p>"
     )
     texte = "\n".join(
         [f"kaliVigie · sujet urgent\n\n{titre}", detail, s.extrait, g.lien(s.id)]
         + ["", f"Régler les alertes : {g.origine}/reglages"]
     )
     return Digest(
-        sujet=f"kaliVigie : sujet urgent, {une_ligne(s.titre, 80)}",
+        sujet=objet,
         html=html,
         texte=texte + "\n",
-        ntfy_titre="kaliVigie : sujet urgent",
+        ntfy_titre=objet,
         ntfy_message=f"{une_ligne(s.titre, 120)}\n{detail}",
         nb=1,
     )
+
+
+def _alerte_item(g: Gabarit, s: SujetRetenu) -> str:
+    return (
+        f'<div class="s"><div class="m">{escape(s.domaine_nom)} · {escape(_detail(s))}</div>'
+        f'<a class="t" href="{escape(g.lien(s.id))}">{escape(une_ligne(s.titre, TITRE_MAX))}</a>'
+        "</div>"
+    )
+
+
+def _alertes_groupees(g: Gabarit, sujets: Sequence[SujetRetenu]) -> Digest:
+    nb = len(sujets)
+    titre = f"kaliVigie : {pluriel(nb, 'alerte urgente', 'alertes urgentes')}"
+    items = "".join(_alerte_item(g, s) for s in sujets)
+    html = _document(
+        f'<div class="h"><div class="m">kaliVigie · {escape(date_fr(g.jour))}</div>'
+        f"<h1>{escape(pluriel(nb, 'alerte urgente', 'alertes urgentes'))}</h1></div>{items}"
+        f'<p class="m"><a href="{escape(g.origine)}/reglages">Régler les alertes</a></p>'
+    )
+    blocs = [
+        "\n".join(
+            [f"{une_ligne(s.titre, TITRE_MAX)}", f"{s.domaine_nom} · {_detail(s)}", g.lien(s.id)]
+        )
+        for s in sujets
+    ]
+    texte = "\n\n".join([titre, *blocs, f"Régler les alertes : {g.origine}/reglages"])
+    lignes = [f"- {une_ligne(s.titre, 90)}" for s in sujets]
+    return Digest(
+        sujet=titre,
+        html=html,
+        texte=texte + "\n",
+        ntfy_titre=titre,
+        ntfy_message="\n".join(lignes),
+        nb=nb,
+    )
+
+
+def construire_alertes(origine: str, jour: date, sujets: Sequence[SujetRetenu]) -> Digest:
+    """Alerte d'une liste non vide de sujets urgents : mail (HTML et texte) et ntfy.
+
+    Un seul sujet garde le rendu détaillé d'une alerte seule, avec son titre en objet ; plusieurs
+    sont groupés sous « N alertes urgentes ».
+    """
+    g = Gabarit(origine, jour)
+    if len(sujets) == 1:
+        return _alerte_seule(g, sujets[0])
+    return _alertes_groupees(g, sujets)

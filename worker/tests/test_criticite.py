@@ -38,7 +38,8 @@ def test_niveaux_et_bornes(cvss: float | None, exploitee: bool, attendu: str | N
 @pytest.mark.parametrize(
     ("cvss", "exploitee", "concerne_", "attendu"),
     [
-        (9.8, True, False, True),  # 1. critique, pour tout le monde
+        (9.8, True, False, False),  # critique mais non concernée : visible, pas d'alerte
+        (9.8, True, True, True),  # critique et concernée
         (9.8, False, False, False),  # élevée mais non concernée
         (9.8, False, True, True),  # 2. élevée et concernée
         (None, True, True, True),  # élevée (exploitée, CVSS inconnu) et concernée

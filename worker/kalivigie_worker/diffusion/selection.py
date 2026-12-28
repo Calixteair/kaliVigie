@@ -20,6 +20,7 @@ from ..config import Config
 
 __all__ = [
     "A_RETENIR",
+    "URGENT_SQL",
     "VISIBLES",
     "Selection",
     "SujetRetenu",
@@ -36,9 +37,14 @@ MAX_PAR_DOMAINE = 10  # sujets détaillés par domaine ; les suivants sont compt
 EXTRAIT_MAX = 240
 _BALISES = re.compile(r"<[^>]+>")
 
+# « Sujet urgent » (alias `s` sur `sujets`) : criticité calculée, ou (sans criticité) urgence
+# signalée par le tri LLM. Partagée avec la synthèse, qui résume toujours les urgents.
+URGENT_SQL = """(s.urgent_criticite or (s.criticite is null and exists (
+    select 1 from sujet_articles sa where sa.sujet_id = s.id and sa.urgent)))"""
+
 # CTE `vis` : un sujet visible une seule fois, rangé dans le premier de ses domaines (ordre des
-# packs). `urgent` : criticité calculée, ou (sans criticité) urgence signalée par le tri LLM.
-VISIBLES = """
+# packs). `urgent` : `URGENT_SQL`.
+VISIBLES = f"""
 with reglage as (
     select p.id, p.nom, coalesce(up.niveau, %(defaut)s::niveau_veille) as niveau,
         coalesce(up.actif, true) as actif
@@ -50,8 +56,7 @@ statut_fb as (
 su as (
     select s.id, s.titre, s.importance, s.fiabilite, s.criticite, s.concerne, s.domaines,
         s.nb_sources_independantes as nb_ind, s.resume,
-        (s.urgent_criticite or (s.criticite is null and exists (
-            select 1 from sujet_articles sa where sa.sujet_id = s.id and sa.urgent))) as urgent,
+        {URGENT_SQL} as urgent,
         greatest(s.maj_le, coalesce(s.dernier_nouveau_le, s.maj_le)) as activite,
         coalesce(fb.statut, 'a_trier') as statut
     from sujets s left join statut_fb fb on fb.sujet_id = s.id where s.etat = 'actif'),
@@ -62,7 +67,7 @@ vis as (
         and (r.niveau = 'tout' or su.urgent or su.importance >=
             case r.niveau when 'important' then %(imp)s::real else %(maj)s::real end)
     order by su.id, r.id)
-"""
+"""  # noqa: S608 (constante SQL interne)
 
 _COLONNES = """vis.id, vis.titre, vis.domaine, vis.domaine_nom, vis.fiabilite::text as fiabilite,
     vis.importance, vis.nb_ind, vis.urgent, vis.concerne, vis.criticite::text as criticite,

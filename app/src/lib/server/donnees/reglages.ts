@@ -1,5 +1,5 @@
-// Réglages : niveau et activation des domaines, inventaire global des produits suivis.
-import type { Niveau, ProduitInventaire } from '#lib/types';
+// Réglages : niveau et activation des domaines, notifications, inventaire global des produits suivis.
+import type { Niveau, PreferencesNotifications, ProduitInventaire } from '#lib/types';
 import { ErreurValidation, type Sql } from './commun';
 import { domainesAvecCompte } from './flux';
 
@@ -24,6 +24,36 @@ export async function majDomaine(
 		insert into user_packs (user_id, pack_id, niveau, actif)
 		select ${userId}, id, ${niveau}::niveau_veille, ${actif} from packs where id = ${pack}
 		on conflict (user_id, pack_id) do update set niveau = excluded.niveau, actif = excluded.actif`;
+	return r.count > 0;
+}
+
+/** Préférences de notification ; `null` si l'utilisateur n'existe pas. Le topic ntfy ne sort jamais d'ici. */
+export async function preferencesNotifications(
+	sql: Sql,
+	userId: number
+): Promise<PreferencesNotifications | null> {
+	const [ligne] = await sql<PreferencesNotifications[]>`
+		select nullif(trim(email), '') as email, (ntfy_topic is not null) as ntfy,
+			digest_mail as "digestMail", alertes_urgentes as "alertesUrgentes"
+		from users where id = ${userId}`;
+	return ligne ?? null;
+}
+
+/** Réglages de notification modifiables, un à la fois (liste fermée : le nom de colonne n'est jamais celui du client). */
+export const CHAMPS_NOTIFICATIONS = ['digest_mail', 'alertes_urgentes'] as const;
+export type ChampNotification = (typeof CHAMPS_NOTIFICATIONS)[number];
+
+/** Vrai si l'utilisateur existe ; ne change que le champ donné, sur sa propre ligne. */
+export async function majNotifications(
+	sql: Sql,
+	userId: number,
+	champ: ChampNotification,
+	valeur: boolean
+): Promise<boolean> {
+	const r =
+		champ === 'digest_mail'
+			? await sql`update users set digest_mail = ${valeur} where id = ${userId}`
+			: await sql`update users set alertes_urgentes = ${valeur} where id = ${userId}`;
 	return r.count > 0;
 }
 

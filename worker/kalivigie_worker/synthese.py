@@ -4,7 +4,8 @@ Un sujet actif est résumé si son importance atteint le niveau demandé pour l'
 (niveaux des utilisateurs dans `user_packs`, `NIVEAU_PAR_DEFAUT` pour un pack sans ligne et s'il
 n'y a aucun utilisateur) et s'il a du nouveau : un événement `nouveau` créé après la dernière
 tentative (`resume_tente_le`), et non une date d'article, qui peut être future ou ancienne. Passé
-80 % du budget mensuel, seuls les sujets majeurs le sont.
+80 % du budget mensuel, seuls les sujets majeurs le sont. Un sujet n'a un résumé que s'il compte
+au moins `RESUME_MIN_ARTICLES` articles, sauf s'il est urgent (même définition que la diffusion).
 
 Une tentative en échec incrémente `resume_echecs` : le sujet est retenté aux passages suivants,
 jusqu'à `MAX_ECHECS`, puis attend un nouvel événement. L'appel au modèle se fait hors transaction ;
@@ -22,6 +23,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .config import Config
+from .diffusion.selection import URGENT_SQL
 from .llm import BudgetDepasse, LlmClient, LlmError
 from .packs import Pack
 from .resume import Resume, charger_sujet, resumer
@@ -36,6 +38,20 @@ GARDE_BUDGET = (
 EPSILON = 1e-6  # `importance` est un real : 0.3 y devient 0.30000001
 TYPE_EVENEMENT = "resume"
 MAX_ECHECS = 3  # échecs de résumé consécutifs après lesquels le sujet attend du nouveau
+
+# Paramètres : exclus, articles minimum, échecs retentables, packs, seuils, epsilon, limite.
+# L'urgent est celui de la diffusion (`URGENT_SQL`).
+_ELIGIBLES = (
+    "select s.id, s.importance from sujets s "  # noqa: S608 (constante SQL interne)
+    "where s.etat = 'actif' and s.id <> all(%s::bigint[]) "
+    "and (s.nb_articles >= %s or " + URGENT_SQL + ") "
+    "and (s.resume_echecs between 1 and %s or exists (select 1 from evenements_sujet e "
+    "where e.sujet_id = s.id and e.type = 'nouveau' "
+    "and e.cree_le > coalesce(s.resume_tente_le, '-infinity'))) "
+    "and exists (select 1 from unnest(%s::text[], %s::real[]) as t(pack, seuil) "
+    "where t.pack = any(s.domaines) and s.importance >= t.seuil - %s) "
+    "order by s.importance desc, s.id limit %s"
+)
 
 
 @dataclass
@@ -88,22 +104,24 @@ def sujets_eligibles(
     """(id, importance) des sujets à résumer, les plus importants d'abord, hors `exclus`.
 
     Du nouveau : un événement `nouveau` créé après la dernière tentative de résumé, ou une
-    tentative en échec qui n'a pas épuisé ses `MAX_ECHECS`.
+    tentative en échec qui n'a pas épuisé ses `MAX_ECHECS`. Au moins `resume_min_articles`
+    articles, sauf pour un sujet urgent.
     """
     seuils = _seuils_par_pack(conn, config, packs)
     if not seuils:
         log.warning("synthèse : aucun seuil défini (aucun pack actif pour les utilisateurs)")
         return []
     lignes = conn.execute(
-        "select s.id, s.importance from sujets s "
-        "where s.etat = 'actif' and s.id <> all(%s::bigint[]) "
-        "and (s.resume_echecs between 1 and %s or exists (select 1 from evenements_sujet e "
-        "where e.sujet_id = s.id and e.type = 'nouveau' "
-        "and e.cree_le > coalesce(s.resume_tente_le, '-infinity'))) "
-        "and exists (select 1 from unnest(%s::text[], %s::real[]) as t(pack, seuil) "
-        "where t.pack = any(s.domaines) and s.importance >= t.seuil - %s) "
-        "order by s.importance desc, s.id limit %s",
-        (list(exclus), MAX_ECHECS - 1, list(seuils), list(seuils.values()), EPSILON, limite),
+        _ELIGIBLES,
+        (
+            list(exclus),
+            config.resume_min_articles,
+            MAX_ECHECS - 1,
+            list(seuils),
+            list(seuils.values()),
+            EPSILON,
+            limite,
+        ),
     ).fetchall()
     return [(int(i), float(imp)) for i, imp in lignes]
 
